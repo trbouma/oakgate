@@ -16,7 +16,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
-from acorn.safebox_discovery import resolve_safebox_address, SafeboxNotFound, SafeboxDiscoveryError, CASH, CLEAR
+from acorn.safebox_discovery import resolve_safebox_address, SafeboxNotFound, SafeboxDiscoveryError, SafeboxHTTPError, CASH, CLEAR
 
 from app.auth import current_session, error_page
 from app.custody import Busy, identity_key
@@ -125,6 +125,11 @@ class SendService:
                 payment['discovery_source'] = destination.source
             except SafeboxNotFound:
                 pass  # Cash may request an invoice; never resolve a social NIP-05 key.
+            except SafeboxHTTPError as exc:
+                # Ignore the redirect target. Only Cash may try LNURL on the
+                # originally entered domain, still subject to invoice review.
+                if selected or exc.status_code not in {301, 302, 303, 307, 308}:
+                    raise PaymentInputError('Wallet discovery is unavailable or invalid. No payment was sent. Try again later.') from None
             except SafeboxDiscoveryError:
                 raise PaymentInputError('Wallet discovery is unavailable or invalid. No payment was sent. Try again later.') from None
         if selected:

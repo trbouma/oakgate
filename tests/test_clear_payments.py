@@ -15,6 +15,20 @@ MINT = 'https://clear.example'
 UNIT = 'cmu:community'
 
 
+@pytest.mark.parametrize('status', [301, 302, 303, 307, 308])
+def test_clear_discovery_redirect_never_falls_back_to_lightning(tmp_path, status):
+    from acorn.safebox_discovery import SafeboxHTTPError
+    async def run():
+        client, wallets, backend, owner, service, fetch = await clear_setup(tmp_path)
+        async with aclosing(client):
+            service.discover.side_effect = SafeboxHTTPError(status)
+            with pytest.raises(ValueError, match='No payment was sent'):
+                await service.prepare(owner, 'alice@other.example', '6', '', asset=asset_id(MINT, UNIT))
+            fetch.assert_not_awaited()
+            backend.send_payment.assert_not_awaited()
+    asyncio.run(run())
+
+
 async def clear_setup(tmp_path):
     client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
     backend.clear_sending_available = True

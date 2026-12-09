@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from app.send import SendService, public_json
-from acorn.safebox_discovery import SafeboxNotFound
+from acorn.safebox_discovery import SafeboxNotFound, SafeboxHTTPError
 from test_wallets import setup, login, form
 from test_ecash import ready
 
@@ -452,4 +452,42 @@ def test_lightning_only_does_not_bypass_uncertain_payment_hold(tmp_path, monkeyp
             with pytest.raises(ValueError, match='previous payment needs review'):
                 await service.prepare(owner, 'alice@safebox.dev', '42', '', payment_method='lightning')
             backend.send_payment.assert_awaited_once()
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('status', [301, 302, 303, 307, 308])
+def test_cash_discovery_redirect_falls_back_to_original_domain_lnurl(tmp_path, monkeypatch, status):
+    async def run():
+        client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
+        async with aclosing(client):
+            service.discover.side_effect = SafeboxHTTPError(status)
+            fetch.side_effect = [
+                {'tag': 'payRequest', 'minSendable': 1000, 'maxSendable': 100000,
+                 'metadata': '[]', 'callback': 'https://lnurl.blink.sv/invoice'},
+                {'pr': 'invoice'}]
+            monkeypatch.setattr('app.send.bolt11.decode', lambda value: SimpleNamespace(
+                currency='bc', amount_msat=42000, date=int(time.time()), expiry=300))
+            payment = await service.prepare(owner, 'trbouma@blink.sv', '42', '')
+            assert payment['route'] == 'lightning'
+            assert payment['payment_method'] == 'auto'
+            assert fetch.await_args_list[0].args[0] == 'https://blink.sv/.well-known/lnurlp/trbouma'
+            assert fetch.await_count == 2
+            service.discover.assert_awaited_once_with('trbouma@blink.sv')
+            backend.send_payment.assert_not_awaited()
+            client._transport.app.state.send = service
+            page = await client.get('/account/send?payment=' + payment['id'])
+            assert 'Lightning' in page.text and 'Confirm payment' in page.text
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('status', [300, 304, 400, 401, 403, 410, 429, 500, 503])
+def test_other_discovery_http_errors_do_not_fall_back(tmp_path, status):
+    async def run():
+        client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
+        async with aclosing(client):
+            service.discover.side_effect = SafeboxHTTPError(status)
+            with pytest.raises(ValueError, match='No payment was sent'):
+                await service.prepare(owner, 'trbouma@blink.sv', '42', '')
+            fetch.assert_not_awaited()
+            backend.send_payment.assert_not_awaited()
     asyncio.run(run())

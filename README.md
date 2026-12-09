@@ -79,7 +79,12 @@ For an ordinary Lightning address, choose **Cash (sats)** and **Lightning only
 (Cash)** on Send payment. This explicitly skips local and remote Safebox wallet
 discovery and requests a Lightning invoice instead. Review the displayed
 Lightning route before confirming. Automatic remains the default, preferring
-direct ecash when supported; its strict discovery checks are unchanged.
+direct ecash when supported. For Cash, a missing Safebox directory (HTTP 404)
+or an HTTP 301/302/303/307/308 discovery redirect permits Lightning discovery on
+the originally entered domain. OakGate does not follow the Safebox redirect or
+use its destination as a wallet identity. Other HTTP errors, timeouts, and
+invalid documents still stop Automatic preparation. Clear never falls back to
+Lightning. The resolved payment route is shown for confirmation before sending.
 Lightning only cannot be used with Clear balances or NFC wallet-card recipients.
 It does not bypass payment-review holds, invoice validation, or mint availability.
 
