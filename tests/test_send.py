@@ -59,7 +59,7 @@ def test_direct_send_is_reviewed_and_one_shot(tmp_path):
     asyncio.run(run())
 
 
-def test_uncertain_send_never_retries_or_falls_back(tmp_path):
+def test_uncertain_send_never_retries_or_falls_back(tmp_path, caplog):
     async def run():
         client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
         async with aclosing(client):
@@ -72,6 +72,9 @@ def test_uncertain_send_never_retries_or_falls_back(tmp_path):
                 await service.send(owner, second['id'])
             backend.send_payment.assert_awaited_once()
             assert fetch.await_count == 0
+            assert 'reason=timeout' in caplog.text
+            assert 'payment_id=' + first['id'] in caplog.text
+            assert 'SECRET TOKEN' not in caplog.text
     asyncio.run(run())
 
 

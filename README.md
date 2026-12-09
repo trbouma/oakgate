@@ -73,6 +73,29 @@ docker compose logs --tail=100 app
 
 This refuses tracked working-tree changes, pulls fast-forward updates, and rebuilds/recreates only `app` using `--no-deps`. Keycloak and Redis stay running, so the session service must already be started. For first startup or changes to other services, use `./start-oakgate.sh` or `./refresh-containers.sh`. The script waits up to 120 seconds for the app’s Docker health check, exits nonzero on failure, and prints app status, health-check output and the last 100 app log lines. Use `./refresh-app.sh --timeout 300` for a longer startup window. The timeout starts after build/recreation; it does not limit image build time. A healthy result confirms app liveness, not a full login or payment test. To serve `oakgate.safebox.dev` over HTTPS, configure its Nginx server block to proxy to Beelink's app port. See the [deployment settings](docs/003-fastapi-app.md#deployment-settings). Set `client_max_body_size 110M;` on both the OakGate and Grove Nginx hosts to avoid HTTP 413 during record uploads; see [upload limits](docs/011-record-workflows.md#nginx-upload-limits). Authentication redirects use the configured public origin rather than forwarded headers. Follow the [sign-in setup guide](docs/005-keycloak-sign-in.md) to register exact callback URLs and set the client secret.
 
+## Diagnosing uncertain outgoing payments
+
+Open **Payment review** and check Acorn history before considering another
+payment. An `unknown` outcome is not proof of failure; setting a payment aside
+does not cancel, refund, or retry it. Confirm the outcome with the recipient as
+well, and preserve recovery material after any interrupted proof write.
+
+New outgoing failures log a payment reference and an allowlisted `reason`, such
+as `relay_verification_capacity`, `proof_publication_unconfirmed`,
+`proof_write_failed`, `stale_proofs_reported`, or `timeout`. These are diagnostic
+hints, not settlement evidence. Raw exception messages, tokens, invoices, and
+keys are not included. Unrecognized errors use `unclassified`; earlier attempts
+cannot gain missing diagnostic details retroactively. Inspect logs without
+initiating another payment:
+
+```sh
+docker compose logs --since=30m --timestamps app 2>&1 | grep 'Outgoing payment needs review'
+```
+
+Updating Acorn or Stroma is not a substitute for investigating a relay rejection.
+The image uses the committed Poetry lockfile; rebuilding does not automatically
+advance Git dependencies to the latest `main` commit.
+
 ## Documentation site
 
 The Material for MkDocs site follows the Mainstay product-family style, with OakGate's olive and oak-brown palette.

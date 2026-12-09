@@ -23,6 +23,7 @@ from app.custody import Busy, identity_key
 from app.wallet_routes import checked_form
 from app.clear_balances import payment_assets
 from app.clear_routing import ClearRouteError, clear_availability
+from app.payment_diagnostics import payment_failure_reason
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -451,7 +452,8 @@ class SendService:
             if not claimed:
                 raise
             state = 'unknown'
-            logger.warning('Outgoing payment needs review error_type=%s', type(exc).__name__)
+            logger.warning('Outgoing payment needs review payment_id=%s reason=%s error_type=%s',
+                           payment_id, payment_failure_reason(exc), type(exc).__name__)
             if isinstance(exc, asyncio.CancelledError):
                 raise
         finally:
@@ -524,7 +526,8 @@ async def prepare(request: Request):
             message = str(exc)
             status = 422 if isinstance(exc, ClearRouteError) else 400
         else:
-            logger.warning('Payment preparation failed error_type=%s', type(exc).__name__)
+            logger.warning('Payment preparation failed reason=%s error_type=%s',
+                           payment_failure_reason(exc), type(exc).__name__)
             message = 'Could not prepare this payment. No payment was sent. Check the Lightning address and amount, or try again shortly.'
             status = 400
         asset = str(form.get('asset', ''))
