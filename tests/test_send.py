@@ -364,3 +364,92 @@ def test_changed_direct_fee_quote_cannot_send_or_hold_wallet(tmp_path):
             assert service.get(owner,payment['id'])['state'] == 'prepared'
             assert wallets.store.acquire(owner)
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('address', ['trbouma@blink.sv', 'alice@oakgate.example', 'alice@safebox.dev'])
+def test_lightning_only_skips_all_wallet_discovery(tmp_path, monkeypatch, address):
+    async def run():
+        client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
+        async with aclosing(client):
+            service.discover.side_effect = AssertionError('Must not discover wallets')
+            service.receiver = SimpleNamespace(available=True)
+            service.local_directory = lambda name: pytest.fail('Must not discover local wallets')
+            fetch.side_effect = [
+                {'tag': 'payRequest', 'minSendable': 1000, 'maxSendable': 100000,
+                 'metadata': '[]', 'callback': 'https://lnurl.blink.sv/invoice'},
+                {'pr': 'invoice'}]
+            monkeypatch.setattr('app.send.bolt11.decode', lambda value: SimpleNamespace(
+                currency='bc', amount_msat=42000, date=int(time.time()), expiry=300))
+            payment = await service.prepare(owner, address, '42', '', payment_method='lightning')
+            assert payment['route'] == 'lightning'
+            assert service.get(owner, payment['id'])['payment_method'] == 'lightning'
+            assert fetch.await_args_list[0].args[0] == 'https://' + address.split('@')[1] + '/.well-known/lnurlp/' + address.split('@')[0]
+            service.discover.assert_not_awaited()
+            backend.send_payment.assert_not_awaited()
+            assert (await service.send(owner, payment['id']))['state'] == 'sent'
+            assert (await service.send(owner, payment['id']))['state'] == 'sent'
+            backend.send_payment.assert_awaited_once()
+            assert backend.send_payment.await_args.args[1]['route'] == 'lightning'
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('kwargs', [
+    {'payment_method': 'invalid'},
+    {'payment_method': 'lightning', 'asset': 'clear-asset'},
+    {'payment_method': 'lightning', 'expected_pubkey': 'ab'*32},
+])
+def test_invalid_lightning_choices_fail_before_network(tmp_path, kwargs):
+    async def run():
+        client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
+        async with aclosing(client):
+            with pytest.raises(ValueError):
+                await service.prepare(owner, 'trbouma@blink.sv', '42', '', **kwargs)
+            fetch.assert_not_awaited()
+            service.discover.assert_not_awaited()
+            backend.send_payment.assert_not_awaited()
+    asyncio.run(run())
+
+
+def test_lightning_only_form_retains_selection_and_reviews_invoice(tmp_path, monkeypatch):
+    async def run():
+        client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
+        async with aclosing(client):
+            client._transport.app.state.send = service
+            page = await client.get('/account/send')
+            assert 'Lightning only (Cash)' in page.text
+            fetch.side_effect = TimeoutError('SECRET')
+            data = form(address='trbouma@blink.sv', amount='42', comment='', payment_method='lightning')
+            response = await client.post('/account/send', data=data)
+            assert response.status_code == 400
+            assert 'value="lightning" selected' in response.text
+            assert 'SECRET' not in response.text
+            fetch.side_effect = [
+                {'tag': 'payRequest', 'minSendable': 1000, 'maxSendable': 100000,
+                 'metadata': '[]', 'callback': 'https://lnurl.blink.sv/invoice'}, {'pr': 'invoice'}]
+            monkeypatch.setattr('app.send.bolt11.decode', lambda value: SimpleNamespace(
+                currency='bc', amount_msat=42000, date=int(time.time()), expiry=300))
+            response = await client.post('/account/send', data=data)
+            assert response.status_code == 303
+            review = await client.get(response.headers['location'])
+            assert 'Confirm payment' in review.text and 'Lightning' in review.text
+            backend.send_payment.assert_not_awaited()
+            service.discover.assert_not_awaited()
+    asyncio.run(run())
+
+
+def test_lightning_only_does_not_bypass_uncertain_payment_hold(tmp_path, monkeypatch):
+    async def run():
+        client, sessions, wallets, backend, owner, service, fetch = await prepared(tmp_path)
+        async with aclosing(client):
+            payment = await service.prepare(owner, 'alice@safebox.dev', '42', '')
+            backend.send_payment.side_effect = TimeoutError()
+            await service.send(owner, payment['id'])
+            fetch.side_effect = [
+                {'tag': 'payRequest', 'minSendable': 1000, 'maxSendable': 100000,
+                 'metadata': '[]', 'callback': 'https://pay.example/invoice'}, {'pr': 'invoice'}]
+            monkeypatch.setattr('app.send.bolt11.decode', lambda value: SimpleNamespace(
+                currency='bc', amount_msat=42000, date=int(time.time()), expiry=300))
+            with pytest.raises(ValueError, match='previous payment needs review'):
+                await service.prepare(owner, 'alice@safebox.dev', '42', '', payment_method='lightning')
+            backend.send_payment.assert_awaited_once()
+    asyncio.run(run())

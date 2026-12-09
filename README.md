@@ -75,6 +75,14 @@ This refuses tracked working-tree changes, pulls fast-forward updates, and rebui
 
 ## Diagnosing uncertain outgoing payments
 
+For an ordinary Lightning address, choose **Cash (sats)** and **Lightning only
+(Cash)** on Send payment. This explicitly skips local and remote Safebox wallet
+discovery and requests a Lightning invoice instead. Review the displayed
+Lightning route before confirming. Automatic remains the default, preferring
+direct ecash when supported; its strict discovery checks are unchanged.
+Lightning only cannot be used with Clear balances or NFC wallet-card recipients.
+It does not bypass payment-review holds, invoice validation, or mint availability.
+
 Open **Payment review** and check Acorn history before considering another
 payment. An `unknown` outcome is not proof of failure; setting a payment aside
 does not cancel, refund, or retry it. Confirm the outcome with the recipient as

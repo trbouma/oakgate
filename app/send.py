@@ -76,7 +76,11 @@ class SendService:
             return []
         return payment_assets(await self.wallets.clear_balances(record['material']))
 
-    async def prepare(self, owner, address, amount, comment, asset='', expected_pubkey=None):
+    async def prepare(self, owner, address, amount, comment, asset='', expected_pubkey=None, payment_method='auto'):
+        if payment_method not in {'auto', 'lightning'}:
+            raise PaymentInputError('Choose a valid payment method.')
+        if payment_method == 'lightning' and (asset or expected_pubkey is not None):
+            raise PaymentInputError('Lightning only requires a payment address and a Cash balance, not a Clear balance or wallet card.')
         if not re.fullmatch(r'[1-9][0-9]{0,15}', amount):
             raise PaymentInputError('Enter a positive whole-number amount.')
         selected = None
@@ -95,18 +99,19 @@ class SendService:
             raise PaymentInputError('Keep the comment to 255 characters or fewer.')
         name, domain = address.split('@')
         payment = {'id': secrets.token_urlsafe(24), 'owner': owner, 'address': address,
-                   'amount': int(amount), 'comment': comment, 'expires': time.time()+300}
+                   'amount': int(amount), 'comment': comment, 'expires': time.time()+300,
+                   'payment_method': payment_method}
         local = domain == urlsplit(self.origin).hostname
         if selected and not local and clear_availability(selected['mint']) == 'instance':
             raise ClearRouteError('This Clear balance is available only within this OakGate instance and cannot be sent outside it. No value was sent.')
         payload = None
-        if local and self.receiver and self.receiver.available:
+        if payment_method == 'auto' and local and self.receiver and self.receiver.available:
             try:
                 payload = self.local_directory(name)
                 payment['discovery_source'] = 'local-wallet'
             except ValueError:
                 pass
-        elif not local:
+        elif payment_method == 'auto' and not local:
             try:
                 destination = await self.discover(address)
                 capability = CLEAR if selected else CASH
@@ -514,10 +519,13 @@ async def prepare(request: Request):
             address = str(form.get('address', ''))
             expected = None
             if form.get('card_payload'):
+                if form.get('payment_method', 'auto') == 'lightning':
+                    raise PaymentInputError('Lightning only requires a payment address, not a wallet card.')
                 from app.card_payments import resolve_card
                 destination = await resolve_card(request, owner, str(form['card_payload']), str(form.get('amount', '')), str(form.get('asset', '')))
                 address, expected = destination['address'], destination['pubkey']
-            payment = await service.prepare(owner, address, str(form.get('amount', '')), str(form.get('comment', '')), asset=str(form.get('asset', '')), expected_pubkey=expected)
+            payment = await service.prepare(owner, address, str(form.get('amount', '')), str(form.get('comment', '')), asset=str(form.get('asset', '')), expected_pubkey=expected,
+                                            payment_method=str(form.get('payment_method', 'auto')))
         return RedirectResponse('/account/send?payment='+payment['id'], 303)
     except Exception as exc:
         # Preparation has not submitted a payment. Keep the authenticated shell
@@ -541,7 +549,7 @@ async def prepare(request: Request):
                            'amount': 0, 'display_unit': '', 'mint': ''})
         return render(request, session, message=message, status=status,
                       assets=assets, selected_asset=asset,
-                      values={k: str(form.get(k, '')) for k in ('address', 'amount', 'comment')})
+                      values={k: str(form.get(k, '')) for k in ('address', 'amount', 'comment', 'payment_method')})
 
 
 @router.post('/account/send/confirm', include_in_schema=False)
