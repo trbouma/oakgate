@@ -26,7 +26,7 @@ hide:
 Leah stops at the market, pays for her groceries and greets a neighbour. Her community credits, everyday funds and membership records are close at hand and safe at home. A phone—or a paired card at a participating terminal—helps her get
 on with her day.
 
-OakGate brings these everyday exchanges into a familiar place: **Funds, Records
+OakGate brings these everyday exchanges into a familiar place: **Balances, Records
 and Receipts**, with a trusted provider looking after the technical details.
 Leah can focus on being part of her community.
 

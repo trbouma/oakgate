@@ -32,7 +32,7 @@ Activation binds its credential to that browser.
 
 The phones now show a payment keypad. Staff can choose Cash or an available
 Clear asset, enter the amount, and display a request for the customer. They do
-not need Sam's Google or email login, his recovery phrase, or access to his Funds
+not need Sam's Google or email login, his recovery phrase, or access to his Balances
 page. Sam keeps account administration on his own device.
 
 ## Everyday Funds at the shop, Community Credits at the market

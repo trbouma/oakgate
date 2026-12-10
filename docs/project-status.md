@@ -9,7 +9,7 @@ that every integration and failure mode has been tested.
 
 | Area | Current state |
 | --- | --- |
-| Wallet app | Funds, Records, Receipts and Preferences; Everyday Funds and Community Credits with friendly units and local-currency display |
+| Wallet app | Balances, Records, Receipts and Preferences; Everyday Funds and Community Credits with friendly units and local-currency display |
 | Local development | Python 3.12, Poetry, automatic reload and automated tests; containers built on the deployment host |
 | Sign-in | Keycloak with Google, email registration and recovery, and enrolled NFC card authentication; operator reported successful login flows and logout |
 | Acorn custody | Create/connect, encrypted custody storage and balance readback; operator confirmed an existing Acorn's displayed balance matched |

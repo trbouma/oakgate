@@ -13,5 +13,5 @@
 <button class="primary-action nfc-action" id="pair-pin-saved" type="button">{{ _('I have saved my PIN') }}</button></div>
 {% else %}<p>{{ _('Sign in in another tab, then return here and continue.') }}</p>
 <a class="primary-action nfc-action" href="/auth/login" target="_blank" rel="noopener">{{ _('Sign in') }}</a><button class="primary-action nfc-action" type="button" id="pair-reload">{{ _('Continue') }}</button>{% endif %}
-<p id="pair-status" role="status" aria-live="polite"></p><a href="/account">{{ _('Back to Funds') }}</a>
+<p id="pair-status" role="status" aria-live="polite"></p><a href="/account">{{ _('Back to Balances') }}</a>
 </section><script src="/static/card-pair.js" defer></script>{% endblock %}

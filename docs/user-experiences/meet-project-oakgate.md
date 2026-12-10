@@ -29,7 +29,7 @@ Leah opens OakGate and signs in using one of the options offered by her provider
 such as Google or an email-and-password account. She can create a new Acorn or
 connect an existing one using its recovery information.
 
-Once connected, the everyday interface is straightforward: **Funds**, **Records**
+Once connected, the everyday interface is straightforward: **Balances**, **Records**
 and **Receipts**. She has a receipt address that looks like an email address.
 She can show a payment request, receive Everyday Funds or Community Credits, and open a shared record.
 At an OakGate terminal, she can also present her `whoami` or `myinfo` record:

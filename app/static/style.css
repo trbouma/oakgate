@@ -554,7 +554,7 @@ body:not(.landing) > header { padding-block: 12px; gap: 12px; }
 
 .nfc-pin-policy input[type="checkbox"] { width: 22px; height: 22px; vertical-align: middle; margin-right: .5rem; }
 
-/* Wallet NFC enrollment uses the same action treatment as Funds and Records. */
+/* Wallet NFC enrollment uses the same action treatment as Balances and Records. */
 .nfc-panel .nfc-action {
   display:flex; align-items:center; justify-content:center;
   width:100%; min-height:56px; margin:12px 0 0; padding:14px 20px;

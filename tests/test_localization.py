@@ -96,7 +96,7 @@ def test_compiled_catalogs_include_oakgate_vocabulary(language,label):
 @pytest.mark.parametrize('language', ['fr','es','pt','de','it','zh-Hans'])
 def test_new_screen_and_browser_vocabulary_is_translated(language):
     translator=translations_for(language)
-    for text in ['Your Funds','Your Records','Your Receipts','Receive','Store as',
+    for text in ['Balances','Your Balances','Back to Balances','Your Records','Your Receipts','Receive','Store as',
                  'Waiting for payment','Check unavailable','Requesting camera access…','Copied.']:
         assert translator.gettext(text) != text
     assert '%(page)s' in translator.gettext('Page %(page)s of %(total)s')
@@ -116,7 +116,7 @@ def test_inuktitut_syllabics_and_user_content(tmp_path):
             assert response.headers['content-language'] == 'iu'
             assert '<html lang="iu"' in response.text
             assert 'ᑎᑎᖅᑲᑎᑦ' in response.text
-            assert 'ᑮᓇᐅᔭᐃᑦ</a>' in response.text
+            assert 'Balances</a>' in response.text  # Unreviewed terminology falls back to English.
             assert '(Funds)' not in response.text
             assert '>Your Funds ' in response.text  # user's label stays unchanged
             prefs=await client.get('/account/preferences')

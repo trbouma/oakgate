@@ -695,8 +695,11 @@ msgstr ""
 
 #: app/templates/account.html:3 app/templates/payment_review.html:23
 #: app/templates/scan_payment_error.html:6
-msgid "Your Funds"
+msgid "Your Balances"
 msgstr "Dein Guthaben"
+
+msgid "Back to Balances"
+msgstr "Zurück zu Guthaben"
 
 #: app/templates/account.html:4 app/templates/payment_review.html:2
 #: app/templates/scan_payment_error.html:3 app/templates/send.html:3

@@ -103,8 +103,10 @@ def test_login_account_and_logout(signing_key):
             assert me.json()['sub'] == 'stable-user-id'
             assert me.json()['iss'] == identity.issuer
             page = await client.get('/account')
-            assert 'Your Funds' in page.text
-            assert 'Example' not in page.text  # Funds no longer displays the greeting or identity.
+            assert 'Your Balances' in page.text
+            assert '>Balances</a>' in page.text
+            assert '>Funds</a>' not in page.text
+            assert 'Example' not in page.text  # Balances no longer displays the greeting or identity.
             assert page.headers['referrer-policy'] == 'strict-origin'
             csrf = re.search(r'name="csrf" value="([^"]+)"', page.text)[1]
             assert (await client.post('/auth/logout', data={'csrf': 'bad'})).status_code == 403

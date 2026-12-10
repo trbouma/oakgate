@@ -87,7 +87,7 @@ async def create(request: Request):
                 if asset is None:
                     raise ValueError('Select an existing Clear balance')
                 if clear_availability(asset['mint']) == 'instance':
-                    return failure('This Clear balance is instance-only. Receive it using your receipt address on the Funds page.', 422)
+                    return failure('This Clear balance is instance-only. Receive it using your receipt address on the Balances page.', 422)
                 description = str(form.get('description', '')).strip()
                 if len(description) > 200:
                     raise ValueError('Description too long')

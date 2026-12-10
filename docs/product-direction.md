@@ -6,8 +6,12 @@ OakGate is positioned as the primary Mainstay client for everyday use, with Safe
 
 ## User-facing language
 
+Use **Balances** for the account navigation and **Your Balances** for its page
+heading. **Balances** and **Records** describe the two main areas of the wallet.
+This naming change does not rename payment actions or change account routes.
+
 **Everyday Funds** is the user-facing name for Cash; **Community Credits** is the
-user-facing name for Clear balances. Both appear under **Your Funds**. Everyday
+user-facing name for Clear balances. Both appear under **Your Balances**. Everyday
 Funds are bitcoin-denominated, with an approximate local-currency display;
 Community Credits retain each issuer's friendly name and unit. They are not
 combined or automatically converted into one another.

@@ -56,7 +56,7 @@ than inventing terminology. Reuse this approach for future account controls.
 ## Expanded screens and Inuktitut demonstration
 
 The account screens now extract labels in the scanner, product and OpenETR
-views as well as Funds, Records, Receipts, Preferences, Send and Receive.
+views as well as Balances, Records, Receipts, Preferences, Send and Receive.
 Scanner status, PDF paging and copy feedback receive a request-local JSON
 translation dictionary. `tojson` escapes that dictionary; browser code displays
 translations as text, never HTML. User records, handles, balances, asset units
@@ -85,12 +85,16 @@ from OakGate itself, never a font CDN. Navigation wraps on smaller screens and
 syllabic headings avoid condensed letter spacing. Font source:
 https://github.com/google/fonts/tree/main/ofl/notosanscanadianaboriginal
 
-For a demo, save Inuktitut in Preferences, then visit Funds, Records, Receipts,
+For a demo, save Inuktitut in Preferences, then visit Balances, Records, Receipts,
 Receive and Preferences on mobile and desktop. Confirm syllabics render and
 record labels stay exactly as supplied. Sign into another account to confirm
 preferences remain account-specific. Restart the app after catalog changes.
 
 ## French coverage review
+
+The account navigation is **Balances** (“Soldes”), with the heading **Your
+Balances** (“Vos soldes”). Inuktitut uses English fallback for these new labels
+pending fluent-speaker review. Existing illustrations may still show Funds.
 
 The French catalog now covers all currently extracted account-screen messages,
 including setup, payment review, recovery warnings, records, sharing, scanner,

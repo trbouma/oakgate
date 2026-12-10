@@ -20,7 +20,7 @@ current features from future possibilities.
 
 ## Meet Project OakGate
 
-Leah starts with familiar sign-in, Funds and Records. Discover how the custodial
+Leah starts with familiar sign-in, Balances and Records. Discover how the custodial
 version of Safebox wraps convenience around safebox-acorn, with a path to
 individual independence built into its direction.
 

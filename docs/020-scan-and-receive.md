@@ -96,7 +96,7 @@ session storage and is not the durable request journal.
 
 ## Reviewing interrupted outgoing payments
 
-Funds, Send and scanned-payment errors link to **Payment review**. This is an
+Balances, Send and scanned-payment errors link to **Payment review**. This is an
 application activity log, separate from the user's Acorn transaction history.
 Checking history calls the existing Acorn read methods; it never sends, redeems,
 refunds or retries a payment. The recent history view is bounded and may be
