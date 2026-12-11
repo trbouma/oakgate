@@ -96,7 +96,10 @@ class AcornBackend:
             relays=[material['relay']], finalize=False, limit=100, max_pages=10)
 
     async def settle_ecash(self, material):
-        return await self.wallet(material).reconcile_continuity_receipts()
+        result = await self.wallet(material).reconcile_continuity_receipts()
+        # Acorn retains unavailable-mint receipts as pending rather than raising.
+        # Translate that result into the receiver's persistent retry schedule.
+        return {**result, 'retry_pending': bool(result.get('pending_count'))}
 
     async def receive_ecash(self, material):
         # Compatibility wrapper; background jobs run these phases separately.

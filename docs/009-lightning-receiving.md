@@ -50,6 +50,21 @@ Users do not need an active browser or Google session. The balance page reads th
 
 ## Restarts and retries
 
+Ecash inbox settlement translates Acorn's unresolved `pending_count` into the
+scheduler's `retry_pending` signal. With the default 30-second inbox interval,
+repeated unresolved settlement backs off to 60, 120, 240, then 300 seconds rather
+than reporting every pending result as successful. Retry state survives restart;
+successful resolution resets it, and explicit wakes can bring work forward.
+This delays the whole wallet inbox, including discovery of new external transfers
+while earlier receipts remain pending. Look for `phase=settle_ecash status=retry`
+in app logs. No receipts are removed by this scheduling change.
+
+The Acorn NUT-07 helper also pauses an endpoint for at least 60 seconds after
+exhausting rate-limit retries, honoring longer server delays. That cooldown is
+per process, not a shared budget across OakGate, Safebox and other containers.
+Update the Acorn dependency in deployed images to obtain that behavior. It does
+not cache proof states or skip verification before spending.
+
 SQLite is the payment journal. Its `incoming_payments` table binds each payment to its immutable OakGate owner. Sensitive contents—including quote identifiers, blinding secrets, proofs, invoice and zap context—are Fernet-encrypted with `OAKGATE_CUSTODY_KEY`. The owner, opaque payment ID, optional zap request ID, timestamps, state and processing lease are indexes outside the encrypted payload.
 
 A short database lease and bounded processing time prevent two app processes from settling the same journal entry concurrently. Atomic quote-creation limits allow at most 30 requests per owner per hour and 120 per instance per minute. Configure Nginx rate limiting too for public deployment; those database limits are not a general denial-of-service defence. Avoid recording callback query strings in proxy logs because they contain payment and zap context.

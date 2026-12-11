@@ -96,6 +96,47 @@ def test_adapter_stages_then_reconciles_through_acorn(monkeypatch):
     asyncio.run(run())
 
 
+def test_pending_ecash_uses_persistent_backoff(tmp_path, monkeypatch, caplog):
+    async def run():
+        from types import SimpleNamespace
+        import time
+        client, sessions, service, backend = setup(tmp_path)
+        ready(backend)
+        backend.inbox_phases = True
+        backend.discover_ecash = AsyncMock(return_value={})
+        adapter = AcornBackend()
+        wallet = SimpleNamespace(reconcile_continuity_receipts=AsyncMock(
+            return_value={'pending_count': 1, 'pending': [{'reason': 'SECRET'}]}))
+        monkeypatch.setattr(adapter, 'wallet', lambda material: wallet)
+        backend.settle_ecash = adapter.settle_ecash
+        async def gap(seconds):
+            pass
+        monkeypatch.setattr('app.ecash.asyncio.sleep', gap)
+        async with client:
+            owner = await login(client, sessions)
+            await client.post('/account/acorn/create', data=form())
+            receiver = EcashReceiver(service)
+            receiver.due()
+            for failures in range(1, 5):
+                receiver.wake_owner(owner)
+                started = time.time()
+                await receiver.process(owner)
+                with service.store.connect() as db:
+                    row = db.execute('SELECT failures,next_poll FROM ecash_inboxes WHERE owner=?',
+                                     (owner,)).fetchone()
+                assert row['failures'] == failures
+                assert row['next_poll'] >= started + min(receiver.interval * 2 ** failures, 300)
+            wallet.reconcile_continuity_receipts.return_value = {'pending_count': 0}
+            receiver.wake_owner(owner)
+            await receiver.process(owner)
+            with service.store.connect() as db:
+                assert db.execute('SELECT failures FROM ecash_inboxes WHERE owner=?',
+                                  (owner,)).fetchone()['failures'] == 0
+            assert 'phase=settle_ecash status=retry' in caplog.text
+            assert 'SECRET' not in caplog.text
+    asyncio.run(run())
+
+
 def test_slow_inbox_gets_cooldown_after_completion(tmp_path, monkeypatch):
     async def run():
         client, sessions, service, backend = setup(tmp_path)
