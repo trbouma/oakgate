@@ -6,6 +6,7 @@ services:
       context: .
     restart: unless-stopped
     environment:
+      ACORN_RELAY_AUTH_RELAYS: "${ACORN_RELAY_AUTH_RELAYS:-}"
       OAKGATE_NFC_LOGIN_ENABLED: ${OAKGATE_NFC_LOGIN_ENABLED:-false}
       OAKGATE_NFC_CLIENT_ID: ${OAKGATE_NFC_CLIENT_ID:-oakgate-nfc}
       OAKGATE_NFC_CLIENT_SECRET: ${OAKGATE_NFC_CLIENT_SECRET:-}
