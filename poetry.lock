@@ -361,17 +361,17 @@ extras = ["regex"]
 
 [[package]]
 name = "base58"
-version = "2.1.1"
+version = "2.2.0"
 description = "Base58 and Base58Check implementation."
 optional = false
-python-versions = ">=3.5"
+python-versions = ">=3.7"
 files = [
-    {file = "base58-2.1.1-py3-none-any.whl", hash = "sha256:11a36f4d3ce51dfc1043f3218591ac4eb1ceb172919cebe05b52a5bcc8d245c2"},
-    {file = "base58-2.1.1.tar.gz", hash = "sha256:c5d0cb3f5b6e81e8e35da5754388ddcc6d0d14b6c6a132cb93d69ed580a7278c"},
+    {file = "base58-2.2.0-py3-none-any.whl", hash = "sha256:456b6e0fdf45f16946db82b81e6b063b3d8c3c2b3e1aa50847717a4808fef4ab"},
+    {file = "base58-2.2.0.tar.gz", hash = "sha256:5b92602c87008ae5f070611eaab68a76749085dcebb26c9847c5bc88d955f157"},
 ]
 
 [package.extras]
-tests = ["PyHamcrest (>=2.0.2)", "mypy", "pytest (>=4.6)", "pytest-benchmark", "pytest-cov", "pytest-flake8"]
+tests = ["PyHamcrest (>=2.0.2)", "flake8", "mypy", "pytest (>=4.6)", "pytest-benchmark", "pytest-cov"]
 
 [[package]]
 name = "bech32"
@@ -1182,13 +1182,13 @@ files = [
 
 [[package]]
 name = "fastapi"
-version = "0.167.0"
+version = "0.168.0"
 description = "FastAPI framework, high performance, easy to learn, fast to code, ready for production"
 optional = false
 python-versions = ">=3.11"
 files = [
-    {file = "fastapi-0.167.0-py3-none-any.whl", hash = "sha256:22199e232db1f211319e78da9a3eaea1ed18e1060d9c712d194f430a86cf68da"},
-    {file = "fastapi-0.167.0.tar.gz", hash = "sha256:824ab1a0aaed21e2bfea98c9e4b77e673d5d75a26e7e2d61c599319b822cd432"},
+    {file = "fastapi-0.168.0-py3-none-any.whl", hash = "sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98"},
+    {file = "fastapi-0.168.0.tar.gz", hash = "sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d"},
 ]
 
 [package.dependencies]
@@ -3314,7 +3314,7 @@ post-quantum = ["liboqs-python (>=0.14.1,<0.17.0)"]
 type = "git"
 url = "https://github.com/trbouma/safebox-acorn.git"
 reference = "main"
-resolved_reference = "0b63f0f6583de1e4f0bb20cc51ebcf75599aa5cc"
+resolved_reference = "03fafe9b43c20df2648baa4873ed598404d6c722"
 
 [[package]]
 name = "secp256k1"
@@ -3514,7 +3514,7 @@ pq = ["liboqs-python (==0.16.0.2)"]
 type = "git"
 url = "https://github.com/trbouma/stroma.git"
 reference = "main"
-resolved_reference = "af58aa456c230ace898571d7b3f1ed6614a31cd7"
+resolved_reference = "93f9562e7c3777aad465c4c6d71d69af066319f1"
 
 [[package]]
 name = "tibs"
