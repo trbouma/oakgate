@@ -61,6 +61,9 @@ def test_query_and_render(monkeypatch):
     class Client:
         def __init__(self, relay, **kwargs):
             self.relay = relay
+        async def query_unverified(self, filters, *, limit):
+            assert limit == 100
+            return [item.data() for item in await self.query(filters)]
         async def query(self, filters):
             calls.append((self.relay, filters))
             if filters["kinds"] == [1418]:

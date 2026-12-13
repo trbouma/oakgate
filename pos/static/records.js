@@ -130,11 +130,13 @@ stopNFC();clearTimeout(timer);$('record-present').hidden=false;$('record-present
     for(const warning of warnings)paragraph(section,warning);
     for(const witness of witnesses){
      const body=witness.body || {};
-     paragraph(section,`Witness signer: ${shortKey(witness.signer_npub) || ''}`);
+     if(body.receipt_profile)paragraph(section,body.receipt_profile);
+     const key=witness.signer_npub || witness.signer || '';
+     paragraph(section,`Witness signer: ${key.length>16 ? key.slice(0,9)+'...'+key.slice(-4) : key}`);
      paragraph(section,`Claimed observation time: ${witness.observed_at_ms_display || ''}`);
      paragraph(section,`Claimed issuance time: ${witness.issued_at_ms_display || ''}`);
      paragraph(section,`Observation mode: ${body.observation_mode || ''}`);
-     paragraph(section,`Clock basis: ${body.clock_basis || 'Not specified'}`);
+     paragraph(section,`Clock basis: ${body.clock_basis || body.clock_mode || 'Not specified'}`);
      paragraph(section,`Claimed clock uncertainty: ${body.clock_uncertainty_ms == null?'Unspecified':body.clock_uncertainty_ms+' ms'}`);
      paragraph(section,`Retrieved from: ${(witness.sources || []).join(', ')}`);
      evidence(section,'Witness details and signed event',witness);

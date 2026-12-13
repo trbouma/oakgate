@@ -1672,6 +1672,21 @@ MarkupSafe = ">=2.0"
 i18n = ["Babel (>=2.7)"]
 
 [[package]]
+name = "liboqs-python"
+version = "0.16.0.2"
+description = "Python bindings for liboqs, providing post-quantum public key cryptography algorithms"
+optional = false
+python-versions = ">=3.10"
+files = [
+    {file = "liboqs_python-0.16.0.2-py3-none-any.whl", hash = "sha256:8e80da56cd409600a8366c5cf5099acd08eea4c031e4af225b63ba0c53433d76"},
+    {file = "liboqs_python-0.16.0.2.tar.gz", hash = "sha256:7ab4dee5f84536417a8d0ff0c37238ef440ce22cd8f62d3236370320894c92e7"},
+]
+
+[package.extras]
+dev = ["isort (==5.13.2)", "nose2 (==0.15.1)", "pre-commit (==4.1.0)", "pyasn1 (==0.6.4)", "pyasn1-alt-modules (==0.4.6)", "ruff (==0.9.4)"]
+lint = ["mypy (==1.14.1)", "types-pytz (==2024.2.0.20241221)"]
+
+[[package]]
 name = "mako"
 version = "1.4.3"
 description = "A super-fast templating language that borrows the best ideas from the existing templating languages."
@@ -3504,6 +3519,7 @@ develop = false
 aiohttp = ">=3.10,<4"
 bech32 = ">=1.2,<2"
 coincurve = ">=20,<22"
+liboqs-python = {version = "==0.16.0.2", optional = true}
 pycryptodome = ">=3.20,<4"
 yarl = ">=1.9,<2"
 
@@ -3514,7 +3530,7 @@ pq = ["liboqs-python (==0.16.0.2)"]
 type = "git"
 url = "https://github.com/trbouma/stroma.git"
 reference = "main"
-resolved_reference = "93f9562e7c3777aad465c4c6d71d69af066319f1"
+resolved_reference = "8eebd14718248bb93b54c0d271aa63d5cc92ea17"
 
 [[package]]
 name = "tibs"
@@ -4245,4 +4261,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.0"
 python-versions = ">=3.12,<3.13"
-content-hash = "70cce40894da1cea5251a69a5f3fdb3a99ebaa3ad1f26405c46de59a88e2b307"
+content-hash = "f8081b4e7b515220bd8d28b0ba39bed8ccb295c8c4aa501d58befddedc3e8ae5"

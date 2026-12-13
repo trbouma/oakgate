@@ -284,8 +284,11 @@ async def query_openetr_history(digest, relays, *, timeout=5.0, limit=100, diges
     event_filter = {"#o": [digest], "kinds": [ANCHOR_KIND, CONTROL_KIND], "limit": limit}
     async def query(relay, filters):
         async with asyncio.timeout(timeout):
-            return await RelayClient(relay, timeout=timeout, max_msg_size=262144,
-                                     session_factory=session_factory).query(filters)
+            client = RelayClient(relay, timeout=timeout, max_msg_size=262144,
+                                 session_factory=session_factory)
+            if filters["kinds"] == [1418]:
+                return await client.query_unverified(filters, limit=min(limit, 500))
+            return await client.query(filters)
     started = datetime.now(timezone.utc).isoformat()
     results = await asyncio.gather(*(query(relay, event_filter) for relay in relays), return_exceptions=True)
     if all(isinstance(result, BaseException) for result in results):
@@ -321,17 +324,18 @@ async def query_openetr_history(digest, relays, *, timeout=5.0, limit=100, diges
         for event in events:
             if event.id in selected_ids:
                 subjects.setdefault(event.id, []).append(event)
-        receipts, rejected = collect_receipts(witness_results, relays, subjects)
+        receipts, rejected = await asyncio.to_thread(collect_receipts, witness_results, relays, subjects)
         witness_warnings = []
         if any(isinstance(result, BaseException) for result in witness_results):
             witness_warnings.append("Some witness sources were unavailable; receipt discovery is incomplete.")
-        if len(subject_ids) > 200 or any(not isinstance(result, BaseException) and len(result) >= limit
+        if len(subject_ids) > 200 or any(not isinstance(result, BaseException) and len(result) >= min(limit, 500)
                                        for result in witness_results):
             witness_warnings.append("Witness discovery reached a query limit; additional receipts may exist.")
         if rejected:
             witness_warnings.append("Some witness events failed the supported receipt checks and are not displayed.")
         for receipt in receipts:
-            receipt["signer_npub"] = _npub(receipt["signer"])
+            receipt["signer_npub"] = (_npub(receipt["signer"])
+                                      if receipt["body"]["schema_version"] != 4 else None)
             for field in ("observed_at_ms", "issued_at_ms"):
                 receipt[field + "_display"] = _display_time(receipt["body"][field] // 1000)
         profile_events = [event for result in profiles if not isinstance(result, BaseException)

@@ -1,5 +1,27 @@
 # Session authentication and wallet custody
 
+## Related policy update: protected records and quantum exposure
+
+Added 12 December 2026. The session/custody comparison below remains a dated
+implementation snapshot. With the updated Acorn dependency, OakGate can use
+Spurline's opt-in author-only protection for kinds 37375/37376 through its central
+Acorn adapter. Acorn responds to home-relay AUTH challenges with the appropriate
+wallet identity; OakGate does not add a separate user-key signing path. Additional
+relays still require explicit authorization. Proof kinds 7375/7380 are outside
+this personal-record rollout.
+
+The operator has reported working OakGate flows after activation. This is not an
+independent audit or a complete background-worker/recovery certification.
+Restricted ciphertext retrieval, encrypted durable custody and opaque browser
+sessions are separate controls; none makes the whole application quantum-safe.
+The running application can access decrypted custody material and record contents.
+Current record encryption and relay AUTH retain classical-key dependencies.
+
+See Spurline's [quantum-threat defense-in-depth policy brief](https://trbouma.github.io/spurline/policy-briefs/quantum-threat-defense-in-depth/)
+for the implemented measures, residual risks and future migration priorities.
+
+## Original design note
+
 Design note — 1 November 2026
 
 OakGate separates browser authentication from durable wallet custody. Its browser

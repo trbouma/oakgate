@@ -106,7 +106,14 @@ receives temporary encrypted sharing/presentation copies. Existing attachments
 continue to resolve through Acorn. Transfers read existing blobs using Acorn's
 public-only Stroma retrieval. Operators can select community-run infrastructure.
 Record evidence pages also discover optional witness receipts (experimental kind
-1418, Spurline receipt profiles v1–v3) for qualifying anchors and publisher notices.
+1418, Spurline receipt profiles v1–v5) for qualifying anchors and publisher notices.
+Stroma retrieves bounded unverified candidates. Only verified receipts appear.
+Version 4 supports ML-DSA and SLH-DSA, including marked SLH-DSA-128 keys.
+Version 5 uses Schnorr. Historical verification is limited to witness checks;
+ordinary relay queries and the classical Core Record Ruleset are unchanged.
+The image includes liboqs 0.16.0. Outside Docker set `OPENETR_LIBOQS_PATH`
+to the trusted shared library, or `OPENETR_TEST_LIBOQS_PATH` for native tests.
+Missing PQ support causes a warning, not acceptance.
 The expandable **Witness events** section checks each receipt's signature, event
 ID and commitment to the subject's exact signature. It displays the witness signer,
 claimed observation time, clock basis/uncertainty, authorization and policy
