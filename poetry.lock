@@ -3530,7 +3530,7 @@ pq = ["liboqs-python (==0.16.0.2)"]
 type = "git"
 url = "https://github.com/trbouma/stroma.git"
 reference = "main"
-resolved_reference = "8eebd14718248bb93b54c0d271aa63d5cc92ea17"
+resolved_reference = "b8e09c89acca6c80d3182380b34d823383b5467c"
 
 [[package]]
 name = "tibs"
