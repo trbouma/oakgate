@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import current_session, error_page
-from app.custody import identity_key
+from app.custody import resolve_wallet_owner
 from app.pos_store import POSDenied, POSLimited
 from pos.config import pos_enabled, origin
 
@@ -158,7 +158,7 @@ def create_router():
         if not isinstance(name, str):
             raise HTTPException(400, 'Invalid terminal name')
         try:
-            credential = await invoke(store.provision, identity_key(session['user']), name)
+            credential = await invoke(store.provision, resolve_wallet_owner(session['user']), name)
         except ValueError:
             return error_page(request, 'Use a terminal name of 1–60 characters.', 400, return_url='/account/preferences', return_label='Back to Preferences')
         except HTTPException as exc:
@@ -179,7 +179,7 @@ def create_router():
         if service is None:
             raise HTTPException(503, 'POS storage unavailable')
         await checked_form(request, session)
-        await invoke(service.revoke, identity_key(session['user']), terminal)
+        await invoke(service.revoke, resolve_wallet_owner(session['user']), terminal)
         return RedirectResponse('/account/preferences', status_code=303)
 
     return router

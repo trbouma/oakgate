@@ -5,7 +5,7 @@ import hashlib
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from app.auth import current_session
-from app.custody import identity_key
+from app.custody import resolve_wallet_owner
 from app.pos_api import invoke
 from app.wallet_routes import checked_form
 from app.record_previews import _qr_svg
@@ -79,9 +79,9 @@ async def callback(request: Request, action: str):
     if action == 'details':
         result = await invoke(store.inspect, form['pair_code'])
     elif action == 'pin-saved':
-        result = await invoke(store.acknowledge_pin, form['pair_code'], identity_key(session['user']))
+        result = await invoke(store.acknowledge_pin, form['pair_code'], resolve_wallet_owner(session['user']))
     elif action == 'approve':
-        result = await invoke(store.approve, form['pair_code'], identity_key(session['user']),
+        result = await invoke(store.approve, form['pair_code'], resolve_wallet_owner(session['user']),
                               enroll=form.get('enroll_login') == 'yes', login_identity=session['user'])
     else:
         raise HTTPException(404)
@@ -93,7 +93,7 @@ async def cards(request: Request):
     if not session:
         return RedirectResponse('/auth/login',303)
     store = await card_store(request, enabled=False)
-    entries = await invoke(store.listing, identity_key(session['user']))
+    entries = await invoke(store.listing, resolve_wallet_owner(session['user']))
     from app.nfc_login import enabled as login_enabled
     return request.app.state.templates.TemplateResponse(request=request,name='cards.html',
         context={**session,'cards':entries,'nfc_login_enabled':login_enabled(),'active_page':'preferences'})
@@ -105,7 +105,7 @@ async def revoke(request: Request, ident: str):
         return RedirectResponse('/auth/login',303)
     await checked_form(request,session)
     store = await card_store(request, enabled=False)
-    await invoke(store.revoke,identity_key(session['user']),ident)
+    await invoke(store.revoke,resolve_wallet_owner(session['user']),ident)
     return RedirectResponse('/account/cards',303)
 
 
@@ -116,7 +116,7 @@ async def withdraw_login_request(request: Request, ident: str):
         return RedirectResponse('/auth/login',303)
     await checked_form(request, session)
     store = await card_store(request, enabled=False)
-    await invoke(store.withdraw_login_request, identity_key(session['user']), ident)
+    await invoke(store.withdraw_login_request, resolve_wallet_owner(session['user']), ident)
     return RedirectResponse('/account/cards',303)
 
 

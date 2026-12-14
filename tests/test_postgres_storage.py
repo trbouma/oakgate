@@ -147,6 +147,7 @@ def test_postgres_nfc_pin_replay_revocation_and_restart(pg):
 
 # Run the same end-to-end business regressions against the real PG runtime role.
 @pytest.mark.parametrize('module,name', [
+    ('test_wallet_ownership','test_existing_wallet_opens_without_rewriting_custody'),
     ('test_send','test_direct_send_is_reviewed_and_one_shot'),
     ('test_send','test_uncertain_send_never_retries_or_falls_back'),
     ('test_send','test_changed_direct_fee_quote_cannot_send_or_hold_wallet'),
@@ -157,9 +158,11 @@ def test_postgres_nfc_pin_replay_revocation_and_restart(pg):
     ('test_payments','test_completed_payment_backfills_history_without_minting'),
     ('test_payments','test_zap_only_after_credit_same_event_on_retries'),
 ])
-def test_postgres_business_regressions(pg,tmp_path,module,name):
+def test_postgres_business_regressions(pg, request, module, name):
     import importlib
-    getattr(importlib.import_module(module),name)(tmp_path)
+    import inspect
+    test = getattr(importlib.import_module(module), name)
+    test(**{arg: request.getfixturevalue(arg) for arg in inspect.signature(test).parameters})
 
 
 def test_postgres_mint_response_loss_restores_without_second_issue(pg,tmp_path):

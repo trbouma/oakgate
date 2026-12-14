@@ -145,9 +145,9 @@ class CardStore:
         if type(enroll) is not bool:
             raise POSDenied
         if enroll:
-            from app.custody import identity_key
+            from app.custody import resolve_wallet_owner
             if (not isinstance(login_identity, dict) or not all(isinstance(login_identity.get(k), str) and login_identity[k] for k in ('iss','sub'))
-                    or identity_key(login_identity) != owner):
+                    or resolve_wallet_owner(login_identity) != owner):
                 raise POSDenied
         ident, secret = pairing_code(code)
         with closing(self.custody.connect()) as db, db:

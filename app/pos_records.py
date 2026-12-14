@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.auth import current_session
-from app.custody import identity_key, Busy
+from app.custody import resolve_wallet_owner, Busy
 from app.pos_api import invoke
 from app.pos_store import POSDenied, POSStore
 from app.record_previews import _qr_svg
@@ -383,7 +383,7 @@ async def callback(request: Request, action: str):
             from app.record_federation import wallet_action
             try:
                 selected = json.loads(form['selected']) if 'selected' in form else None
-                result = await wallet_action(request, identity_key(session['user']), form['request_id'], action, selected)
+                result = await wallet_action(request, resolve_wallet_owner(session['user']), form['request_id'], action, selected)
                 return JSONResponse(result, headers={'Cache-Control': 'no-store'})
             except Exception:
                 raise HTTPException(400, 'Presentation unavailable. Scan a new request.') from None
@@ -392,7 +392,7 @@ async def callback(request: Request, action: str):
         ident = form['request_id']
         item = await load(request, ident)
         if action == 'details':
-            holder = await invoke(request.app.state.wallets.store.get, identity_key(session['user']))
+            holder = await invoke(request.app.state.wallets.store.get, resolve_wallet_owner(session['user']))
             if not holder or holder['status'] != 'active':
                 raise HTTPException(404, 'Connect an Acorn first.')
             matches = matching_records(await request.app.state.wallets.records(holder['material']), item['label'])
@@ -403,7 +403,7 @@ async def callback(request: Request, action: str):
                 selected = json.loads(form['selected']) if 'selected' in form else None
             except ValueError:
                 raise HTTPException(400, 'Invalid selection.') from None
-            return JSONResponse(await fulfil(request, ident, identity_key(session['user']), selected=selected))
+            return JSONResponse(await fulfil(request, ident, resolve_wallet_owner(session['user']), selected=selected))
         except HTTPException:
             raise
         except Exception:

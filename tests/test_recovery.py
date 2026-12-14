@@ -95,6 +95,29 @@ def test_reauth_rejects_stale_identity_or_session(tmp_path, signing_key, change)
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('change', ['legacy', 'account', 'owner'])
+def test_reveal_binds_account_and_storage_owner(tmp_path, signing_key, change):
+    async def run():
+        client, identity, store, session, material, _ = await connected(tmp_path, signing_key)
+        async with aclosing(client):
+            identity.changes['auth_time'] = int(time.time())
+            await verify(client, identity, session)
+            [grant] = [value for key, (_, value) in store.records.items()
+                       if key.startswith('oakgate:recovery:')]
+            assert grant['account_key'] == grant['owner'] == identity_key(session['user'])
+            if change == 'legacy':
+                del grant['account_key']
+            elif change == 'account':
+                grant['account_key'] = 'another-account'
+            else:
+                grant['owner'] = 'another-wallet'
+            page = await client.post('/account/recovery/reveal', data=form(session))
+            assert page.status_code == (200 if change == 'legacy' else 403)
+            assert (material['phrase'] in page.text) == (change == 'legacy')
+            assert (await client.post('/account/recovery/reveal', data=form(session))).status_code == 403
+    asyncio.run(run())
+
+
 def test_expired_grant_and_mismatched_recovery_fail_closed(tmp_path, signing_key):
     async def run():
         client, identity, store, session, material, wallets = await connected(tmp_path, signing_key)

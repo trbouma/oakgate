@@ -26,7 +26,29 @@ class Busy(Exception):
 
 
 def identity_key(user):
+    """Stable identifier of the authenticated issuer and subject."""
     return hashlib.sha256(json.dumps([user['iss'], user['sub']], separators=(',', ':')).encode()).hexdigest()
+
+
+def resolve_wallet_owner(user):
+    """Return the storage key for a trusted identity, including before setup.
+
+    Existing wallets use the account key directly. This lookup neither creates
+    a wallet nor establishes that it is active. Callers still check that.
+    """
+    return identity_key(user)
+
+
+def wallet_context(user):
+    """Bind a short-lived verification to both the principal and its wallet."""
+    return {'account_key': identity_key(user), 'owner': resolve_wallet_owner(user)}
+
+
+def matches_wallet_context(user, context):
+    # In-flight verifications from older versions stored only the shared key.
+    owner = context.get('owner')
+    return (owner is not None and identity_key(user) == context.get('account_key', owner)
+            and resolve_wallet_owner(user) == owner)
 
 
 class CustodyStore:
@@ -77,7 +99,10 @@ class CustodyStore:
                 return handle
             raise HandleTaken
 
-    def save_handle(self, owner, handle, *, language=None, currency=None, social_npub=None):
+    def save_handle(self, owner, handle, *, language=None, currency=None, social_npub=None, account_key=None):
+        # Display settings can exist before a wallet is connected.
+        if account_key is None:
+            account_key = owner
         if social_npub is not None:
             from app.identity import social_public_identity
             social_npub = social_npub.strip()
@@ -101,10 +126,10 @@ class CustodyStore:
                         db.execute('DELETE FROM user_social_preferences WHERE owner=?', (owner,))
                 if currency is not None:
                     db.execute('INSERT INTO user_currency_preferences(owner,currency) VALUES(?,?) '
-                               'ON CONFLICT(owner) DO UPDATE SET currency=excluded.currency', (owner, currency))
+                               'ON CONFLICT(owner) DO UPDATE SET currency=excluded.currency', (account_key, currency))
                 if language is not None:
                     db.execute('INSERT INTO user_display_preferences(owner,language) VALUES(?,?) '
-                               'ON CONFLICT(owner) DO UPDATE SET language=excluded.language', (owner, language))
+                               'ON CONFLICT(owner) DO UPDATE SET language=excluded.language', (account_key, language))
                 reserved = db.execute('SELECT owner FROM lightning_handles WHERE normalized_handle=?', (handle.lower(),)).fetchone()
                 if reserved and reserved['owner'] != owner:
                     raise HandleTaken

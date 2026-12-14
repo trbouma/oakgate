@@ -19,7 +19,7 @@ from fastapi.responses import RedirectResponse, Response
 from acorn.safebox_discovery import resolve_safebox_address, SafeboxNotFound, SafeboxDiscoveryError, SafeboxHTTPError, CASH, CLEAR
 
 from app.auth import current_session, error_page
-from app.custody import Busy, identity_key
+from app.custody import Busy, resolve_wallet_owner
 from app.wallet_routes import checked_form
 from app.clear_balances import payment_assets
 from app.clear_routing import ClearRouteError, clear_availability
@@ -493,8 +493,9 @@ async def page(request: Request, payment: str = '', asset: str = ''):
     if not service:
         return error_page(request, 'Payments are not configured.', 503)
     try:
-        item = service.get(identity_key(session['user']), payment) if payment else None
-        assets = await service.clear_assets(identity_key(session['user'])) if not item else []
+        owner = resolve_wallet_owner(session['user'])
+        item = service.get(owner, payment) if payment else None
+        assets = await service.clear_assets(owner) if not item else []
         if asset and not item and not any(row['id'] == asset for row in assets):
             return error_page(request, 'This Clear balance is no longer available. Return to Balances and choose an asset again.', 409)
         return render(request, session, item, assets=assets, selected_asset=asset)
@@ -525,7 +526,7 @@ async def prepare(request: Request):
     service = request.app.state.send
     if not service:
         return error_page(request, 'Payments are not configured.', 503)
-    owner = identity_key(session['user'])
+    owner = resolve_wallet_owner(session['user'])
     record = service.wallets.store.get(owner)
     if not record or record['status'] != 'active':
         return render(request, session, message='Connect an Acorn first.', status=400)
@@ -577,7 +578,7 @@ async def confirm(request: Request):
     if not service:
         return error_page(request, 'Payments are not configured.', 503)
     try:
-        payment = await service.send(identity_key(session['user']), str(form.get('payment', '')))
+        payment = await service.send(resolve_wallet_owner(session['user']), str(form.get('payment', '')))
         return RedirectResponse('/account/send?payment='+payment['id'], 303)
     except ClearRouteError as exc:
         return error_page(request, str(exc), 422)

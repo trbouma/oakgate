@@ -79,7 +79,7 @@ def test_real_adapter_detail_uses_filtered_records_only():
             get_user_records_page=AsyncMock(return_value={'records':[{'id':'1'*64,'tag':['Note'],'timestamp':5}], 'next_cursor':None})
         backend=AcornBackend()
         backend.wallet=lambda material: Wallet()
-        rows=await backend.records({})
+        rows=await backend.records({'relay':'wss://home.example'})
         detail=await backend.record_detail({'relay':'wss://home.example'},rows[0]['ref'])
         assert detail['label']=='Note' and '"message": "hello"' in detail['contents']
         assert await backend.record_detail({'relay':'wss://home.example'},'f'*64) is None

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 from app.auth import current_session, error_page
-from app.custody import identity_key, Busy
+from app.custody import resolve_wallet_owner, Busy
 from app.wallet_routes import checked_form
 
 router = APIRouter()
@@ -41,7 +41,7 @@ def resolver(request):
 
 async def page(request, session, notice=None, status=200):
     service = request.app.state.wallets
-    owner = identity_key(session['user'])
+    owner = resolve_wallet_owner(session['user'])
     record = service.store.get(owner) if service else None
     connected = bool(record and record['status'] == 'active')
     enabled = available(service)
@@ -81,7 +81,7 @@ async def send(request: Request):
     service = request.app.state.wallets
     if not available(service):
         return error_page(request, 'Wallet messaging requires the updated Safebox Acorn component.', 503)
-    owner = identity_key(session['user'])
+    owner = resolve_wallet_owner(session['user'])
     record = service.store.get(owner)
     if not record or record['status'] != 'active':
         return error_page(request, 'Connect or create an Acorn first.', 400)

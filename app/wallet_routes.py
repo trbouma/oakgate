@@ -11,7 +11,7 @@ from app import record_previews as previews
 from starlette.exceptions import HTTPException
 
 from app.auth import current_session, error_page
-from app.custody import AlreadyConnected, Busy, HandleTaken, identity_key
+from app.custody import AlreadyConnected, Busy, HandleTaken, identity_key, resolve_wallet_owner
 from app.wallets import WalletInputError
 from app.zaps import encode_lnurl
 from app.clear_balances import asset_id
@@ -28,10 +28,11 @@ async def account_page(request, session, message=None, status=200):
                'default_relay': service.default_relay if service else ''}
     if service:
         try:
-            handle = service.store.preference(identity_key(session['user']))
+            owner = resolve_wallet_owner(session['user'])
+            handle = service.store.preference(owner)
             if handle:
                 context['user'] = {**session['user'], 'name': handle}
-            record = service.store.get(identity_key(session['user']))
+            record = service.store.get(owner)
             if record:
                 # Never pass recovery secrets or native wallet metadata to templates.
                 context['wallet'] = {'npub': record['material']['npub'], 'status': record['status']}
@@ -89,7 +90,7 @@ async def manage_wallet(request: Request, action: str):
     service = request.app.state.wallets
     if service is None:
         return error_page(request, 'Safebox storage has not been configured yet.', 503)
-    owner = identity_key(session['user'])
+    owner = resolve_wallet_owner(session['user'])
     try:
         record = service.store.get(owner)
         if action == 'retry':
@@ -138,12 +139,13 @@ async def records_page(request: Request):
                'records_error': False, 'connected': False}
     if service:
         try:
-            record = service.store.get(identity_key(session['user']))
+            owner = resolve_wallet_owner(session['user'])
+            record = service.store.get(owner)
             if record and record['status'] == 'active':
                 context['connected'] = True
                 try:
                     from app.record_browser import load_page
-                    context.update(await load_page(request, service, identity_key(session['user']), record['material']))
+                    context.update(await load_page(request, service, owner, record['material']))
                 except HTTPException:
                     raise
                 except Exception:
@@ -166,7 +168,7 @@ async def record_detail_page(request: Request, reference: str):
     service = request.app.state.wallets
     detail = None
     try:
-        record = service.store.get(identity_key(session['user'])) if service else None
+        record = service.store.get(resolve_wallet_owner(session['user'])) if service else None
         if record and record['status'] == 'active':
             detail = await service.record_detail(record['material'], reference)
     except Exception:
@@ -181,17 +183,18 @@ async def record_detail_page(request: Request, reference: str):
 async def preferences_page(request, session, message=None, status=200):
     service = request.app.state.wallets
     try:
-        handle = service.store.preference(identity_key(session['user'])) if service else ''
+        owner = resolve_wallet_owner(session['user'])
+        handle = service.store.preference(owner) if service else ''
     except Exception:
         return error_page(request, 'Preferences are unavailable right now.', 503)
     from pos.config import pos_enabled
     from app.pos_api import invoke
     pos = getattr(request.app.state, 'pos', None)
-    terminals = await invoke(pos.listing, identity_key(session['user'])) if pos else []
+    terminals = await invoke(pos.listing, owner) if pos else []
     return request.app.state.templates.TemplateResponse(
         request=request, name='preferences.html', status_code=status,
         context={**session, 'active_page': 'preferences', 'handle': handle,
-                 'social_npub': service.store.social_npub(identity_key(session['user'])) if service else '',
+                 'social_npub': service.store.social_npub(owner) if service else '',
                  'currency': service.store.currency(identity_key(session['user']), request.app.state.rates.default_currency) if service else 'USD',
                  'currency_options': request.app.state.rates.rows() if service else [],
                  'preferences_enabled': service is not None, 'message': message,
@@ -216,9 +219,11 @@ async def save_preferences(request: Request):
     if service is None:
         return error_page(request, 'Preferences storage has not been configured yet.', 503)
     try:
-        language = str(form.get('language', service.store.language(identity_key(session['user']))))
-        currency = str(form.get('currency', service.store.currency(identity_key(session['user']), request.app.state.rates.default_currency))).strip().upper()
-        service.store.save_handle(identity_key(session['user']), str(form.get('handle', '')), language=language, currency=currency,
+        account_key = identity_key(session['user'])
+        language = str(form.get('language', service.store.language(account_key)))
+        currency = str(form.get('currency', service.store.currency(account_key, request.app.state.rates.default_currency))).strip().upper()
+        service.store.save_handle(resolve_wallet_owner(session['user']), str(form.get('handle', '')), language=language, currency=currency,
+                                  account_key=account_key,
                                   social_npub=str(form['social_npub']) if 'social_npub' in form else None)
         request.state.language = language
     except HandleTaken:
@@ -240,7 +245,7 @@ async def transactions_page(request: Request):
     context = {**session, 'active_page': 'balances', 'connected': False,
                'balance': None, 'fiat_estimate': None, 'balance_error': False, 'history_error': False, 'transactions': []}
     try:
-        owner = identity_key(session['user'])
+        owner = resolve_wallet_owner(session['user'])
         record = service.store.get(owner) if service else None
         if record and record['status'] == 'active':
             context['connected'] = True
@@ -299,7 +304,7 @@ async def record_file(request: Request, reference: str, inline: bool = False):
         raise HTTPException(404, 'Record file not found')
     service = request.app.state.wallets
     try:
-        record = service.store.get(identity_key(session['user'])) if service else None
+        record = service.store.get(resolve_wallet_owner(session['user'])) if service else None
         if not record or record['status'] != 'active':
             raise HTTPException(404, 'Record file not found')
         result = await service.record_blob(record['material'], reference)
@@ -389,7 +394,7 @@ async def clear_transactions_page(request: Request, asset: str = ''):
     if not session:
         return RedirectResponse('/auth/login', status_code=303)
     service = request.app.state.wallets
-    record = service.store.get(identity_key(session['user'])) if service else None
+    record = service.store.get(resolve_wallet_owner(session['user'])) if service else None
     if not record or record['status'] != 'active':
         return RedirectResponse('/account', status_code=303)
     if len(asset) != 64 or any(c not in '0123456789abcdef' for c in asset):

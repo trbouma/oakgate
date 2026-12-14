@@ -459,7 +459,7 @@ def test_native_acorn_history_and_restart_retry(tmp_path, monkeypatch, is_zap):
         assert payload['comment'] == 'Received with thanks' and payload['current_balance'] is None
         assert payload['invoice'] == done['invoice'] and payload['create_time'] == done['paid_at']
         class Relay:
-            def __init__(self, relays): pass
+            def __init__(self, relays, *, signer=None, require_auth=None): pass
             async def __aenter__(self): return self
             async def __aexit__(self, *args): pass
             async def query(self, filters):

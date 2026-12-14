@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse
 from starlette.datastructures import UploadFile
 
 from app.auth import current_session, error_page
-from app.custody import Busy, identity_key
+from app.custody import Busy, resolve_wallet_owner
 from app.wallets import WalletInputError
 from app.wallet_routes import checked_form
 from app.record_capabilities import RecordCapabilities
@@ -28,7 +28,7 @@ async def account(request):
     if not session:
         raise HTTPException(401, 'Please sign in')
     service = request.app.state.wallets
-    owner = identity_key(session['user'])
+    owner = resolve_wallet_owner(session['user'])
     record = service.store.get(owner) if service else None
     if not record or record['status'] != 'active':
         raise HTTPException(404, 'Connect an Acorn first')

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import RedirectResponse
 from app.auth import current_session
-from app.custody import identity_key, Busy
+from app.custody import resolve_wallet_owner, Busy
 from app.wallet_routes import checked_form
 from app.send import PaymentInputError
 
@@ -26,7 +26,7 @@ async def page(request: Request):
     if not session:
         return RedirectResponse('/auth/login',303)
     service=request.app.state.send
-    return render(request,session,service.review_items(identity_key(session['user'])) if service else [])
+    return render(request,session,service.review_items(resolve_wallet_owner(session['user'])) if service else [])
 
 @router.post('/account/payment-review/{ident}/{action}',include_in_schema=False)
 async def action(request: Request, ident: str, action: str):
@@ -35,7 +35,7 @@ async def action(request: Request, ident: str, action: str):
         return RedirectResponse('/auth/login',303)
     form=await checked_form(request,session)
     service=request.app.state.send
-    owner=identity_key(session['user'])
+    owner=resolve_wallet_owner(session['user'])
     if service is None or action not in {'check','resolve'}:
         raise HTTPException(404)
     try:

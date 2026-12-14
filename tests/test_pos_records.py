@@ -67,7 +67,7 @@ def test_pass_direct_records_in_nfc_and_qr_selection(env, monkeypatch, flow):
     async def session(request): return {'csrf': 'token', 'user': {}}
     monkeypatch.setattr('app.nfc_routes.card_store', card_store)
     monkeypatch.setattr('app.pos_records.current_session', session)
-    monkeypatch.setattr('app.pos_records.identity_key', lambda user: 'owner')
+    monkeypatch.setattr('app.pos_records.resolve_wallet_owner', lambda user: 'owner')
     async def run():
         ident = (await call(env, 'record-start', {'label': 'pass'})).json()['request_id']
         if flow == 'nfc':
@@ -160,7 +160,7 @@ def test_wallet_callback_requires_login_csrf_and_approval(env,monkeypatch):
     session=None
     async def current(request):return session
     monkeypatch.setattr('app.pos_records.current_session',current)
-    monkeypatch.setattr('app.pos_records.identity_key',lambda user:'owner')
+    monkeypatch.setattr('app.pos_records.resolve_wallet_owner',lambda user:'owner')
     async def run():
         nonlocal session
         ident=(await call(env,'record-start',{'label':'whoami'})).json()['request_id']
@@ -328,7 +328,7 @@ def test_wallet_category_approves_only_selected_records(env, monkeypatch):
     from app.pos_records import selection_id
     async def current(request): return {'csrf': 'token', 'user': {}}
     monkeypatch.setattr('app.pos_records.current_session', current)
-    monkeypatch.setattr('app.pos_records.identity_key', lambda user: 'owner')
+    monkeypatch.setattr('app.pos_records.resolve_wallet_owner', lambda user: 'owner')
     async def run():
         ident = (await call(env, 'record-start', {'label': 'benefits'})).json()['request_id']
         async with httpx.AsyncClient(transport=httpx.ASGITransport(request.app), base_url='https://oakgate.example') as client:

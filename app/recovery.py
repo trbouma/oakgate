@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
 from app.auth import begin_login, cookie_name, current_session, error_page
-from app.custody import identity_key
+from app.custody import matches_wallet_context, resolve_wallet_owner, wallet_context
 from app.sessions import record_key
 from app.wallet_routes import checked_form
 
@@ -27,20 +27,21 @@ async def finish_reauthentication(request, transaction, claims):
     now = time.time()
     authenticated = claims.get('auth_time')
     if (not session or transaction.get('session_binding') != session_binding(request)
-            or identity_key(session['user']) != transaction.get('owner')
-            or identity_key(claims) != transaction.get('owner')
+            or not matches_wallet_context(session['user'], transaction)
+            or not matches_wallet_context(claims, transaction)
             or type(authenticated) not in (int, float) or not math.isfinite(authenticated)
             or authenticated < transaction['started_at'] - 30
             or not now - REVEAL_TTL <= authenticated <= now + 30):
         raise ValueError('Fresh same-account authentication required')
     await request.app.state.store.put(grant_key(request),
-        {'owner': transaction['owner'], 'expires_at': now + REVEAL_TTL}, REVEAL_TTL)
+        {'account_key': transaction.get('account_key', transaction['owner']),
+         'owner': transaction['owner'], 'expires_at': now + REVEAL_TTL}, REVEAL_TTL)
     return RedirectResponse('/account/recovery', 303)
 
 
 def wallet_record(request, session):
     service = request.app.state.wallets
-    record = service.store.get(identity_key(session['user'])) if service else None
+    record = service.store.get(resolve_wallet_owner(session['user'])) if service else None
     return record if record and record['status'] == 'active' else None
 
 
@@ -57,7 +58,7 @@ async def page(request: Request):
     if not wallet_record(request, session):
         return error_page(request, 'Connect an Acorn before viewing recovery information.', 409)
     grant = await request.app.state.store.get(grant_key(request))
-    ready = bool(grant and grant['owner'] == identity_key(session['user']) and grant['expires_at'] > time.time())
+    ready = bool(grant and matches_wallet_context(session['user'], grant) and grant['expires_at'] > time.time())
     return render(request, session, ready=ready)
 
 
@@ -70,7 +71,7 @@ async def verify(request: Request):
     if not wallet_record(request, session):
         return error_page(request, 'Connect an Acorn before viewing recovery information.', 409)
     await request.app.state.store.delete(grant_key(request))
-    response = await begin_login(request, {'purpose': 'recovery', 'owner': identity_key(session['user']),
+    response = await begin_login(request, {'purpose': 'recovery', **wallet_context(session['user']),
         'session_binding': session_binding(request), 'started_at': time.time()})
     if response.status_code != 303:
         return response
@@ -91,7 +92,7 @@ async def reveal(request: Request):
     if form.get('acknowledge') != 'yes':
         return error_page(request, 'Confirm that you are in a private place before revealing recovery information.', 400)
     grant = await request.app.state.store.pop(grant_key(request))
-    if not grant or grant['owner'] != identity_key(session['user']) or grant['expires_at'] <= time.time():
+    if not grant or not matches_wallet_context(session['user'], grant) or grant['expires_at'] <= time.time():
         return error_page(request, 'Verify your sign-in again before revealing recovery information.', 403)
     try:
         record = wallet_record(request, session)

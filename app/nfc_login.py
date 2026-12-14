@@ -18,7 +18,7 @@ from dataclasses import replace
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from app.auth import begin_login, current_session
-from app.custody import identity_key
+from app.custody import matches_wallet_context, resolve_wallet_owner, wallet_context
 from app.nfc_routes import card_store
 from app.oidc import KeycloakProvider
 from starlette.concurrency import run_in_threadpool
@@ -67,7 +67,7 @@ def enrolled(db, store, card_id, issuer):
     POSStore._wallet(db, row['owner'], row['wallet_id'])
     identity = json.loads(store.custody.cipher.decrypt(row['identity']))
     user = identity['material']
-    if (identity['owner'] != row['owner'] or identity_key(user) != row['owner']
+    if (identity['owner'] != row['owner'] or resolve_wallet_owner(user) != row['owner']
             or user['iss'] != issuer):
         raise LoginDenied('identity_binding')
     return row, user
@@ -194,7 +194,7 @@ async def activate_start(request: Request, ident: str):
     if not enabled() or not re.fullmatch(r'[a-f0-9]{32}', ident):
         raise HTTPException(403, 'Card sign-in is unavailable.')
     response = await begin_login(request, {'purpose': 'nfc-enroll', 'card_id': ident, 'require_pin': require_pin,
-        'owner': identity_key(session['user']), 'session_binding': session_binding(request),
+        **wallet_context(session['user']), 'session_binding': session_binding(request),
         'started_at': time.time()})
     if response.status_code != 303:
         return response
@@ -208,8 +208,8 @@ async def finish_activation(request, transaction, claims):
     session = await current_session(request)
     auth_time = claims.get('auth_time')
     if (not enabled() or not session or session_binding(request) != transaction['session_binding']
-            or identity_key(session['user']) != transaction['owner']
-            or identity_key(claims) != transaction['owner']
+            or not matches_wallet_context(session['user'], transaction)
+            or not matches_wallet_context(claims, transaction)
             or type(auth_time) not in (int, float) or not math.isfinite(auth_time)
             or not max(transaction['started_at']-30, time.time()-120) <= auth_time <= time.time()+30):
         raise ValueError('Fresh same-account authentication required')
