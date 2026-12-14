@@ -5,6 +5,11 @@ OpenID Access Gate — part of the Mainstay family.
 Read [Security and custodial trust](SECURITY.md) for vulnerability reporting,
 operator responsibilities, user agency and the path to independence.
 
+## Android wallet milestone · 14 December 2026
+
+[Download the signed wallet pilot](https://github.com/trbouma/oakgate/releases/tag/oakgate-wallet-android-v0.3)
+or read the [NFC test record](docs/049-android-wallet-nfc-milestone.md).
+
 ## Android POS milestone · 14 December 2026
 
 [Releases and downloads](docs/releases.md) · [Publishing a release](docs/048-release-process.md)

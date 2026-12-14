@@ -13,7 +13,7 @@ the component being distributed.
 | Component | Tag example | Status of example |
 | --- | --- | --- |
 | Android POS | `oakgate-pos-android-v0.6` | [Published pilot](https://github.com/trbouma/oakgate/releases/tag/oakgate-pos-android-v0.6) |
-| Android wallet | `oakgate-wallet-android-v0.2` | Illustrative |
+| Android wallet | `oakgate-wallet-android-v0.3` | [Published pilot](https://github.com/trbouma/oakgate/releases/tag/oakgate-wallet-android-v0.3) |
 | Server | `oakgate-v1.0.0` | Illustrative |
 | Future iOS POS | `oakgate-pos-ios-v0.1` | Illustrative |
 | Future iOS wallet | `oakgate-wallet-ios-v0.1` | Illustrative |

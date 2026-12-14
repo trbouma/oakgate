@@ -64,12 +64,8 @@
    const data=event.data.slice(request.id.length+1);
    if(Date.now()>=request.expires)return fail(errors.timeout);
    if(!data.startsWith('card_read:'))return fail(Object.hasOwn(errors,data)?errors[data]:errors.invalid_card);
-   const payload=data.slice('card_read:'.length);
-   if(!/^[A-Za-z0-9+/]{134,534}={0,2}$/.test(payload))return fail(errors.invalid_card);
-   try{
-     const bytes=atob(payload);
-     if(bytes.length<100 || bytes.length>400 || btoa(bytes)!==payload)return fail(errors.invalid_card);
-   }catch{return fail(errors.invalid_card);}
+   const payload=window.walletCardPayload(data);
+   if(!payload)return fail(errors.invalid_card);
    // Check the original form's session without sending the card or preparing a payment.
    let valid=false;
    try{
@@ -88,13 +84,6 @@
    $('address').required=false;
    status('Card read. Choose Review payment to verify the recipient. No payment has been sent.');
  }
- addEventListener('message',event=>{
-   if(port || event.origin!==location.origin || event.data!=='oakgate-nfc-v1' ||
-      event.ports?.length!==1)return;
-   port=event.ports[0];
-   port.onmessage=receive;
-   native.hidden=false;
- });
  native.addEventListener('click',()=>{
    if(!port || pending)return;
    reset();
@@ -108,14 +97,19 @@
    status('Tap the card in the Android reader or cancel to return to address entry.');
    port.postMessage('read_card:'+id);
    // Only a correlation ID leaves the page. The result travels exclusively over the port.
-   location.href='intent://scan/'+id+'#Intent;scheme=oakgatereader;package=dev.safebox.oakgate.pilot.live;end';
+   window.launchWalletNfc(id);
  });
  $('send-card-cancel').addEventListener('click',cancelNative);
  form.addEventListener('submit',event=>{if(pending)event.preventDefault();});
  addEventListener('pagehide',()=>{
    cancelNative();
-   port?.close();
+   button.hidden=!(isSecureContext && typeof window.NDEFReader==='function');
    port=null;
    native.hidden=true;
  });
+ window.connectWalletNfc?.(channel=>{
+   port=channel;
+   button.hidden=true;
+   native.hidden=false;
+ },receive);
 })();

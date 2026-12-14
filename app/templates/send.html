@@ -50,5 +50,6 @@
 </form>{% endif %}
 </section>
 {% if not payment or payment.route not in ['clear', 'clear-request'] %}<a class="back-link" href="/account/transactions">{{ _("Cash transactions") }}</a> · {% endif %}<a class="back-link" href="/account">{{ _("Back to balances") }}</a>
-<script src="/static/send-card.js?v=android-2" defer></script>
+<script src="/static/wallet-nfc.js?v=3" defer></script>
+<script src="/static/send-card.js?v=android-3" defer></script>
 {% endblock %}

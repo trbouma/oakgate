@@ -37,7 +37,12 @@ const t = (message) => window.oakgateTranslate ? window.oakgateTranslate(message
     }
     timer = setTimeout(update, 250);
   }
-  const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
+  const card = document.querySelector('[data-record-card]');
+  const warn = (event) => {
+    if (card?.consumeReaderLaunch?.()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  };
   window.addEventListener('beforeunload', warn);
   stop.addEventListener('submit', (event) => {
     if (!event.defaultPrevented) {
@@ -46,7 +51,7 @@ const t = (message) => window.oakgateTranslate ? window.oakgateTranslate(message
       window.removeEventListener('beforeunload', warn);
     }
   });
-  document.querySelector('[data-record-card]')?.addEventListener('submit', (event) => {
+  card?.addEventListener('submit', (event) => {
     if (!event.defaultPrevented) {
       submitted = true;
       clearTimeout(timer);
@@ -57,6 +62,7 @@ const t = (message) => window.oakgateTranslate ? window.oakgateTranslate(message
   window.addEventListener('pagehide', () => clearTimeout(timer));
   window.addEventListener('pageshow', () => {
     submitted = false;
+    window.addEventListener('beforeunload', warn);
     update();
   });
   update();

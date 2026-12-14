@@ -1,14 +1,28 @@
 # OakGate releases and downloads
 
-Looking for the app to run at a checkout? **OakGate POS for Android** turns an
-NFC phone into a terminal. The wallet is a separate app. Each has its own
-version number, so a POS update tells you which terminal software changed
-without implying a change to your wallet or the OakGate server.
+Choose **Wallet** to send a payment or share a record. Choose **POS** to
+run a checkout or issue a card. The apps have separate version numbers
+and can be installed together.
 
+[Android Wallet v0.3](https://github.com/trbouma/oakgate/releases/tag/oakgate-wallet-android-v0.3){ .md-button .md-button--primary }
 [Open the Android POS v0.6 release](https://github.com/trbouma/oakgate/releases/tag/oakgate-pos-android-v0.6){ .md-button .md-button--primary }
 [Browse all releases](https://github.com/trbouma/oakgate/releases){ .md-button }
 
-## Which file do I need?
+## Wallet · OakGate NFC Pilot
+
+On an NFC phone with Android 8 or later and Chrome, open the wallet v0.3
+release. Under **Assets**, download **oakgate-wallet-0.3.apk** and install it.
+If you allow Chrome to install apps, turn that permission off afterward.
+Enable NFC and open **OakGate NFC Pilot**. Sign in as usual.
+
+- For payments, choose **Send → Automatic → Read card with Android**.
+- For records, open an active share and choose **Share to NFC Card with Android**.
+
+Wait for the reader prompt, tap and remove the card, then review the recipient.
+The app connects to the live wallet. Cancel at review when testing.
+See the [wallet test record and verification steps](049-android-wallet-nfc-milestone.md).
+
+## POS · OakGate POS
 
 On an NFC phone with Android 8 or later and Chrome, open the **v0.6** release.
 Under **Assets**, choose **oakgate-pos-0.6.apk**. This is the signed app.
@@ -38,7 +52,7 @@ You can return to the same release to install the same build on a second
 phone, even after development has moved on. For an update, check the
 component and platform in the title before choosing a version.
 
-## What was tested?
+## What was tested on POS?
 
 The pilot team wrote and verified a card on v0.5. On v0.6 the operator
 confirmed balance checks, record presentation and payment. The v0.6 app

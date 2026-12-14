@@ -6,14 +6,30 @@ share the Custom Tab host in `shared` and have distinct signing identities.
 - [OakGate POS](pos/README.md) handles issuance, verification, payments,
   balance reads and record requests. See the [milestone](../docs/047-android-pos-nfc-milestone.md)
   and [preserved signed APK](releases/pos-0.6/oakgate-pos-0.6.apk).
-- OakGate NFC Pilot in `app` is the wallet experiment. Its Send handoff
-  still needs the Chrome port negotiation and intent handling verified in POS.
+- OakGate NFC Pilot in `app` is the wallet. The signed 0.3 pilot adds
+  native recipient reads for Send and Share to NFC Card. See the
+  [physical test record](../docs/049-android-wallet-nfc-milestone.md).
 
 ## OakGate NFC Pilot wallet
 
 Use **OakGate NFC Pilot** for the live test on oakgate.safebox.dev. The
 separately installed debug app can browse OakGate but cannot activate the
 native button. Chrome and NFC are required. Use test accounts and cards.
+
+## Wallet 0.3 pilot
+
+The archived build is [oakgate-wallet-0.3.apk](releases/wallet-0.3/oakgate-wallet-0.3.apk)
+with [SHA256SUMS](releases/wallet-0.3/SHA256SUMS). It updates
+`dev.safebox.oakgate.pilot.live` in place. Check its signer against the live
+wallet association before installation. The 0.2 build predates this protocol.
+
+Both pages load `wallet-nfc.js` before their form scripts. The page requires
+a port from `android-app://oakgate.safebox.dev` and the `oakgate-wallet-v3`
+reply. Ordinary browsers retain Web NFC. Keycloak sign-in remains separate.
+Chrome can report a navigation while opening an intent. The bridge pauses
+claims for up to 1.8 seconds, resumes on an aborted or failed handoff and
+invalidates pending work on a replacement page. Android enables foreground
+reader mode while connecting and requests card removal before returning.
 
 ## Build and connect
 
@@ -45,8 +61,8 @@ network access to the home and Keycloak. No app-specific login is required.
 ## Device test
 
 1. Open OakGate NFC Pilot and sign in. Go to Send, choose Automatic, enter an
-   amount and select **Read card with Android**. The standard Web NFC button
-   remains separate. If the Android button is missing, check the app signing
+   amount and select **Read card with Android**. The native button replaces the Web NFC button
+   after the handshake. If the Android button is missing, check the app signing
    fingerprint, Chrome, deployed script, home origin and association.
 2. Tap a test recipient card. Expect the reader to close and the same amount
    to remain. Review the recipient against the normal Web NFC path. Stop
@@ -55,7 +71,11 @@ network access to the home and Keycloak. No app-specific login is required.
    in another tab during a read. Verify the card is discarded, a new scan
    is possible and address entry remains usable. Test app switching and
    process death. A lost port requires reopening the app.
-4. Run `node --test tests/send*.test.cjs` and the Python Send, card payment,
+4. Open an active share for a disposable test record. Select **Share to NFC
+   Card with Android**. Wait for the record recipient prompt, tap and remove
+   the card. Check the recipient on the review screen and cancel. Verify
+   that no record was delivered. Repeat with Back and an unrelated tag.
+5. Run `node --test tests/send*.test.cjs tests/record-card.test.cjs` and the Python Send, card payment,
    Android session and Acorn boundary tests from the repository root.
 
 ## Handoff

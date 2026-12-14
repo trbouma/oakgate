@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('app/static/record-actions.js', 'utf8');
-function setup(remaining = 120, expired = false) {
+function setup(remaining = 120, expired = false, card = null) {
   let now = 0, requests = 0, next = 0;
   const timers = new Map(), events = {}, handlers = {};
   const bar = {}, countdown = {};
   const stop = {addEventListener: (name, fn) => handlers[name] = fn,
     requestSubmit: () => { requests++; handlers.submit({defaultPrevented:false}); }};
-  const nodes = {'[data-stop-record-sharing]':stop, '[data-share-progress]':expired ? null : {dataset:{remainingSeconds:String(remaining)}},
+  const nodes = {'[data-record-card]':card,'[data-stop-record-sharing]':stop, '[data-share-progress]':expired ? null : {dataset:{remainingSeconds:String(remaining)}},
     '[data-share-progress-bar]':bar, '[data-share-countdown]':countdown};
   vm.runInNewContext(source, {
     document:{querySelector:s=>nodes[s], querySelectorAll:()=>[], addEventListener:(name,fn)=>events[name]=fn},
@@ -35,4 +35,16 @@ test('remaining lifetime survives reload and sleeping tabs',()=>{
 test('expired page keeps Stop manual rather than retrying in a loop',()=>{
   const page=setup(0,true);page.advance(120000);assert.equal(page.requests(),0);
   page.stop.requestSubmit();assert.equal(page.requests(),1);
+});
+
+test('reader launch keeps countdown running and ordinary exits protected',()=>{
+  let launching=false, warnings=0;
+  const page=setup(15,false,{addEventListener(){},consumeReaderLaunch(){
+    const allow=launching;launching=false;return allow;
+  }});
+  const leave=()=>page.events.beforeunload({preventDefault(){warnings++;}});
+  leave();assert.equal(warnings,1);
+  launching=true;leave();assert.equal(warnings,1);
+  leave();assert.equal(warnings,2);
+  page.advance(15000);assert.equal(page.requests(),1);
 });

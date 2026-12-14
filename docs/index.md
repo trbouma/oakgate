@@ -136,7 +136,7 @@ OakGate adds a managed experience around Acorn's capabilities. Safebox Web repre
 
 ## Start with what works today
 
-Setting up an Android checkout? [Find the signed POS app and learn how OakGate releases work](releases.md).
+Using Android? [Find the signed wallet and POS apps and learn how OakGate releases work](releases.md).
 
 Run the FastAPI app locally with Poetry, or deploy its container alongside Keycloak on your own server. Containers are built on the deployment machine.
 

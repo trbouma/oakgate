@@ -20,8 +20,12 @@ function fixture(status=204){
  const ctx={window,document,location,addEventListener:listen(events),crypto,isSecureContext:true,
    btoa,atob,URLSearchParams,setTimeout:()=>1,clearTimeout(){},
    fetch:async(url,options)=>{calls.push([url,options.body.toString()]);return {status};}};
+ vm.runInNewContext(fs.readFileSync('app/static/wallet-nfc.js','utf8'),ctx);
  vm.runInNewContext(fs.readFileSync('app/static/send-card.js','utf8'),ctx);
- const connect=(origin=location.origin)=>fire(events,'message',{origin,data:'oakgate-nfc-v1',ports:[port]});
+ const connect=(origin='android-app://oakgate.safebox.dev',hello='oakgate-wallet-v3')=>{
+   fire(events,'message',{origin,data:'',ports:[port]});
+   port.onmessage?.({data:hello});
+ };
  const click=id=>fire(el(id).listeners,'click');
  const read=()=>{click('send-card-android');return messages.at(-1).split(':')[1];};
  const deliver=(id,payload)=>port.onmessage({data:id+':card_read:'+payload});
@@ -31,7 +35,9 @@ const card=Buffer.alloc(160,42).toString('base64');
 
 test('verified channel fills only the existing form after a session check',async()=>{
  const f=fixture();
- f.connect('https://elsewhere.example');
+ f.connect('https://oakgate.safebox.dev');
+ assert.equal(f.el('send-card-android').hidden,true);
+ f.connect(undefined,'oakgate-nfc-v1');
  assert.equal(f.el('send-card-android').hidden,true);
  f.connect();
  assert.equal(f.el('send-card-android').hidden,false);

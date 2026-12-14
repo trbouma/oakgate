@@ -48,4 +48,28 @@ public class BridgeTest {
         assertEquals("invalid_card", Bridge.parse(2, true, type, new byte[120]));
         assertEquals("invalid_card", Bridge.parse(1, true, new byte[0], new byte[120]));
     }
+
+    @Test public void intentCanArriveBeforeRecordCommand() {
+        bridge.open(output::add);
+        bridge.receive("wallet_probe", 1);
+        assertEquals("oakgate-wallet-v3", output.get(1));
+        assertTrue(bridge.suspendForIntent(2));
+        bridge.receive("read_record:" + ID, 3);
+        bridge.receive("read_card:" + ID, 4);
+        assertFalse(bridge.claim(ID, 5));
+        assertTrue(bridge.resumeAfterIntent(6));
+        assertTrue(bridge.claim(ID, 7));
+        assertTrue(bridge.isRecord());
+        assertFalse(bridge.claim(ID, 8));
+    }
+
+    @Test public void expiredNavigationCannotResumeOrLeakIntoNextPage() {
+        bridge.open(output::add);
+        bridge.receive("read_card:" + ID, 1);
+        assertTrue(bridge.suspendForIntent(2));
+        assertFalse(bridge.resumeAfterIntent(1802));
+        assertFalse(bridge.claim(ID, 1803));
+        bridge.open(output::add);
+        assertFalse(bridge.claim(ID, 1804));
+    }
 }

@@ -7,4 +7,7 @@
     <string name="association">Home association unavailable. Use browser NFC.</string>
     <string name="cancel">Cancel</string>
     <string name="read">OakGate · Payment recipient\n\noakgate.safebox.dev\n\nHold the card near your phone.\nNo payment will be sent.\n</string>
+    <string name="connecting">Connecting to OakGate. Keep the card away until prompted.</string>
+    <string name="remove">Remove the card from your phone.</string>
+    <string name="record">OakGate · Record recipient\n\noakgate.safebox.dev\n\nHold the card near your phone. Review the recipient before sharing.</string>
 </resources>
