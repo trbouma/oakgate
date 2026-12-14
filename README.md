@@ -7,6 +7,8 @@ operator responsibilities, user agency and the path to independence.
 
 ## Android POS milestone · 14 December 2026
 
+[Releases and downloads](docs/releases.md) · [Publishing a release](docs/048-release-process.md)
+
 A Samsung phone running OakGate POS issued and verified an NFC card, then
 read it for balance, record presentation and payment. See the
 [architecture and physical test record](docs/047-android-pos-nfc-milestone.md),
