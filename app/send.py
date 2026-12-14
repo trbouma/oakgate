@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import bolt11
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 from acorn.safebox_discovery import resolve_safebox_address, SafeboxNotFound, SafeboxDiscoveryError, SafeboxHTTPError, CASH, CLEAR
 
@@ -504,6 +504,16 @@ async def page(request: Request, payment: str = '', asset: str = ''):
         if asset:
             return error_page(request, 'Clear balances are unavailable. Return to Balances and try again.', 503)
         return render(request, session, message='Clear balances are unavailable. Refresh to try again.')
+
+
+@router.post('/account/send/card-session', include_in_schema=False)
+async def card_session(request: Request):
+    """Check the original Send form after a native read without preparing a payment."""
+    session = await current_session(request)
+    if not session:
+        return Response(status_code=401)
+    await checked_form(request, session)
+    return Response(status_code=204)
 
 
 @router.post('/account/send', include_in_schema=False)

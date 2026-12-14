@@ -5,7 +5,7 @@
  const $=id=>document.getElementById(id);
  let signed, id, requestedLabel, expires=0, generation=0, timer, expiryTimer, reader, imageURL, busy=false, displayGeneration=0;
  const message=text=>$('record-status').textContent=text;
- const nfc=()=>isSecureContext && typeof window.NDEFReader==='function';
+ const nfc=()=>!!window.posNativeNfc || isSecureContext && typeof window.NDEFReader==='function';
  function stopNFC(){if(reader){reader.abort();reader=null;}}
  function clearDisplay(){
   displayGeneration++;
@@ -66,9 +66,10 @@ stopNFC();clearTimeout(timer);$('record-present').hidden=false;$('record-present
   if(!id||busy||!nfc())return;
   busy=true;const run=generation,requestID=id;reader=new AbortController();const controller=reader;
   $('record-nfc').disabled=true;message(`Ask the holder to tap their card to present their ${requestedLabel} record.`);
-  const scan=new window.NDEFReader();
+  const scan=window.posNativeNfc?.reader('record',requestedLabel) ?? new window.NDEFReader();
   scan.onreading=async({message:read})=>{
    if(run!==generation||reader!==controller)return;
+   if(Date.now()>=expires*1000){clear();message('Request expired. Create a new request.');return;}
    stopNFC();const r=read?.records?.[0];
    try{
     if(read.records.length!==1||r.recordType!=='mime'||r.mediaType!=='application/vnd.oakgate.card'||!r.data||r.data.byteLength<100||r.data.byteLength>400)throw Error();
@@ -183,7 +184,7 @@ stopNFC();clearTimeout(timer);$('record-present').hidden=false;$('record-present
  $('record-cancel').addEventListener('click',cancel);
  document.addEventListener('pos-session-end',cancel);
  document.addEventListener('pos-tab-change',event=>{if(event.detail===0)cancel();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden && !window.posNativeNfc?.pending('record'))cancel();});
  addEventListener('pagehide',()=>{clear();});
  window.refreshPOSRecordControls=()=>{$('record-start').disabled=!signed||busy;};
  window.startPOSRecords=call=>{signed=call;$('record-start').disabled=false;message('Create a request to check a record.');};

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">OakGate NFC</string>
+    <string name="open_home">Open OakGate</string>
+    <string name="install">Install or enable Chrome to use OakGate NFC.</string>
+    <string name="disconnect">Chrome disconnected. Reopen OakGate NFC.</string>
+    <string name="unavailable">Chrome unavailable. Reopen OakGate NFC.</string>
+    <string name="association">Home association unavailable. Use browser NFC.</string>
+    <string name="cancel">Cancel</string>
+    <string name="read">OakGate · Payment recipient\n\noakgate.safebox.dev\n\nHold the card near your phone.\nNo payment will be sent.\n</string>
+</resources>

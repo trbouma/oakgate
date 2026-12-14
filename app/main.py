@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -81,6 +82,20 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     app.state.provider = provider or KeycloakProvider(settings)
     app.state.templates = Jinja2Templates(directory=APP_DIR / "templates", context_processors=[localization_context])
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+    fingerprint = os.getenv("OAKGATE_ANDROID_PILOT_SHA256", "").strip().upper()
+    if (settings.origin == "https://oakgate.safebox.dev"
+            and re.fullmatch(r"(?:[0-9A-F]{2}:){31}[0-9A-F]{2}", fingerprint)):
+        @app.get("/.well-known/assetlinks.json", include_in_schema=False)
+        async def android_asset_links():
+            return JSONResponse([{
+                "relation": ["delegate_permission/common.use_as_origin"],
+                "target": {
+                    "namespace": "android_app",
+                    "package_name": "dev.safebox.oakgate.pilot.live",
+                    "sha256_cert_fingerprints": [fingerprint],
+                },
+            }], headers={"Cache-Control": "public, max-age=300"})
+
     app.include_router(router)
     app.include_router(recovery_router)
     app.include_router(wallet_router)

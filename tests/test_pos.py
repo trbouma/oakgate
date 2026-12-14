@@ -178,3 +178,23 @@ def test_category_choices_cross_pos_proxy_without_private_references(operation):
                                json={'payload': '{}', 'challenge': 'test', 'signature': 'test'})
         assert response.status_code == 200
         assert response.json() == {'state': 'ready', 'records': records, 'record_id': 'opaque-selection'}
+
+
+def test_android_pos_association_scoped_to_enabled_pos(monkeypatch):
+    from dataclasses import replace
+    settings = replace(enabled_settings(), public_url='https://pos.oakgate.safebox.dev')
+    fingerprint = ':'.join(['0F'] * 32)
+    path = '/.well-known/assetlinks.json'
+    for config, key in [(settings, ''), (settings, 'bad'), (replace(settings, enabled=False), fingerprint),
+                        (enabled_settings(), fingerprint), (settings, fingerprint)]:
+        monkeypatch.setenv('OAKGATE_POS_ANDROID_SHA256', key)
+        with TestClient(create_app(config)) as client:
+            response = client.get(path)
+            if config != settings or key != fingerprint:
+                assert response.status_code == 404
+            else:
+                assert response.json() == [{
+                    'relation': ['delegate_permission/common.use_as_origin'],
+                    'target': {'namespace': 'android_app', 'package_name': 'dev.safebox.oakgate.pos',
+                               'sha256_cert_fingerprints': [fingerprint]},
+                }]

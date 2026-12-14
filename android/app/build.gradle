@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+android {
+    namespace 'dev.safebox.oakgate'
+    sourceSets.main.java.srcDir '../shared/src/main/java'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.safebox.oakgate.pilot'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '0.2'
+    }
+    buildTypes {
+        release {
+            applicationIdSuffix '.live'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,6 +1,8 @@
 """Isolated POS browser app: encrypted terminal sessions, no account or wallet keys."""
 from pos.protocol import CARD_OPS, RECORD_OPS
 import json
+import os
+import re
 from pathlib import Path
 
 import httpx
@@ -26,6 +28,20 @@ def create_app(settings=None, transport=None):
     cipher = Fernet(settings.cookie_key.encode()) if settings.enabled else None
     app = FastAPI(title='OakGate POS', docs_url=None, redoc_url=None, openapi_url=None)
     app.mount('/static', StaticFiles(directory=ROOT / 'static'), name='static')
+
+    fingerprint = os.getenv('OAKGATE_POS_ANDROID_SHA256', '').strip().upper()
+    if (settings.enabled and settings.public_url == 'https://pos.oakgate.safebox.dev'
+            and re.fullmatch(r'(?:[0-9A-F]{2}:){31}[0-9A-F]{2}', fingerprint)):
+        @app.get('/.well-known/assetlinks.json')
+        async def android_pos_links():
+            return JSONResponse([{
+                'relation': ['delegate_permission/common.use_as_origin'],
+                'target': {
+                    'namespace': 'android_app',
+                    'package_name': 'dev.safebox.oakgate.pos',
+                    'sha256_cert_fingerprints': [fingerprint],
+                },
+            }])
 
     @app.get('/scanner/{filename}')
     async def scanner_asset(filename: str):

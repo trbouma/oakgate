@@ -38,6 +38,7 @@
 <select id="asset" name="asset"><option value="">{{ _('Cash (sats)') }}</option>{% for asset in assets %}<option value="{{ asset.id }}"{% if selected_asset == asset.id %} selected{% endif %}>{{ asset.display_name }} — {{ '{:,}'.format(asset.amount) }} {{ asset.display_unit }} · {{ asset.mint }}</option>{% endfor %}</select>
 <label for="payment-method">{{ _('Payment method') }}</label>
 <select id="payment-method" name="payment_method"><option value="auto">{{ _('Automatic') }}</option><option value="lightning"{% if values.payment_method | default('auto') == 'lightning' %} selected{% endif %}>{{ _('Lightning only (Cash)') }}</option></select>
+<button type="button" id="send-card-android" hidden>Read card with Android</button>
 <button type="button" id="send-card-read" hidden>Read NFC payment card</button>
 <button type="button" id="send-card-cancel" hidden>Use payment address instead</button>
 <p id="send-card-status" role="status" aria-live="polite"></p>
@@ -49,5 +50,5 @@
 </form>{% endif %}
 </section>
 {% if not payment or payment.route not in ['clear', 'clear-request'] %}<a class="back-link" href="/account/transactions">{{ _("Cash transactions") }}</a> · {% endif %}<a class="back-link" href="/account">{{ _("Back to balances") }}</a>
-<script src="/static/send-card.js" defer></script>
+<script src="/static/send-card.js?v=android-2" defer></script>
 {% endblock %}

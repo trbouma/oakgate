@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>OakGate POS</title>
-<link rel="stylesheet" href="/static/terminal.css?v=20261102-findings"><script src="/static/cards.js" defer></script><script src="/static/card-balance.js" defer></script><script src="/static/receiving.js" defer></script><script src="/static/records.js?v=20261102-findings" defer></script><script src="/static/terminal.js" defer></script><script src="/static/tabs.js" defer></script><script type="module" src="/static/activation-scan.js"></script><script type="module" src="/static/record-pdf.js?v=20261029-pdf"></script></head>
+<link rel="stylesheet" href="/static/terminal.css?v=20261102-findings"><script src="/static/cards.js?v=android-pos-6" defer></script><script src="/static/card-balance.js?v=android-pos-6" defer></script><script src="/static/receiving.js?v=android-pos-6" defer></script><script src="/static/records.js?v=android-pos-6" defer></script><script src="/static/terminal.js" defer></script><script src="/static/tabs.js" defer></script><script type="module" src="/static/activation-scan.js"></script><script type="module" src="/static/record-pdf.js?v=20261029-pdf"></script></head>
 <body><main><header><img src="/logo.png" alt=""><span>MAINSTAY / OAKGATE POS</span></header>
 <div class="terminal-tabs" role="tablist" aria-label="Terminal activities">
 <button id="tab-sale" type="button" role="tab" aria-selected="true" aria-controls="panel-sale">Point of Sale</button>
@@ -49,6 +49,7 @@
 <section id="card-issuance" hidden>
 <h2>Pair NFC Card</h2><p id="card-status" role="status" aria-live="polite"></p>
 <p id="card-pair-code"></p><div id="card-qr" class="card-qr" hidden></div>
+<a id="card-approve-here" target="_blank" rel="noopener noreferrer" hidden>Approve in my wallet on this phone</a>
 <p id="card-wallet"></p><button id="card-prepare" type="button" hidden>Prepare card for this wallet</button>
 <div id="card-hardware" hidden><p>Use a writable NDEF card with at least 496 bytes of usable space. The wallet holder saves their PIN privately.</p>
 <label><input id="card-overwrite" type="checkbox"> Replace the intended card’s existing contents.</label>

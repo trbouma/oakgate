@@ -2,7 +2,7 @@
 (() => {
  const $=id=>document.getElementById(id),button=$('send-card-read');if(!button)return;
  button.hidden=!(isSecureContext && typeof window.NDEFReader==='function');
- let active=null,timer;
+ let active=null,timer,pending=null;
  const status=text=>$('send-card-status').textContent=text;
  function stop(){if(active){active.abort();active=null;}clearTimeout(timer);button.disabled=false;}
  function reset(){stop();$('send-card-payload').value='';$('address').disabled=false;$('address').required=true;$('send-card-cancel').hidden=true;status('');}
@@ -27,5 +27,95 @@
  $('send-card-cancel').addEventListener('click',reset);
  button.closest('form').addEventListener('submit',()=>stop());
  addEventListener('pagehide',reset);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden && !pending)reset();});
+ // Chrome supplies the private port after validating the Android app's association.
+ const native=$('send-card-android');
+ if(!native || !isSecureContext || window.top!==window ||
+    location.origin!=='https://oakgate.safebox.dev' || location.pathname!=='/account/send') return;
+ const form=button.closest('form');
+ let port=null;
+ const errors={
+   disabled:'Turn on NFC and try again.',
+   unsupported:'This phone does not support NFC.',
+   invalid_card:'This is not an OakGate payment card.',
+   timeout:'Reader timed out. Try again.',
+   cancelled:'Card reading cancelled.'
+ };
+ function cancelNative(){
+   if(!pending)return;
+   const request=pending;
+   pending=null;
+   clearTimeout(request.timeout);
+   port.postMessage('cancel:'+request.id);
+   native.disabled=false;
+   button.disabled=false;
+   form.querySelector('[type="submit"]').disabled=false;
+ }
+ function fail(message){
+   cancelNative();
+   reset();
+   status(message);
+ }
+ async function receive(event){
+   const request=pending;
+   if(!request || request.received || typeof event.data!=='string' ||
+      !event.data.startsWith(request.id+':'))return;
+   request.received=true;
+   const data=event.data.slice(request.id.length+1);
+   if(Date.now()>=request.expires)return fail(errors.timeout);
+   if(!data.startsWith('card_read:'))return fail(Object.hasOwn(errors,data)?errors[data]:errors.invalid_card);
+   const payload=data.slice('card_read:'.length);
+   if(!/^[A-Za-z0-9+/]{134,534}={0,2}$/.test(payload))return fail(errors.invalid_card);
+   try{
+     const bytes=atob(payload);
+     if(bytes.length<100 || bytes.length>400 || btoa(bytes)!==payload)return fail(errors.invalid_card);
+   }catch{return fail(errors.invalid_card);}
+   // Check the original form's session without sending the card or preparing a payment.
+   let valid=false;
+   try{
+     const response=await fetch('/account/send/card-session',{
+       method:'POST',redirect:'error',credentials:'same-origin',cache:'no-store',
+       body:new URLSearchParams({csrf:form.elements.csrf.value})
+     });
+     valid=response.status===204;
+   }catch{}
+   if(pending!==request)return;
+   if(!valid)return fail('Could not verify this session. Reload Send and scan again.');
+   if(Date.now()>=request.expires)return fail(errors.timeout);
+   cancelNative();
+   $('send-card-payload').value=payload;
+   $('address').disabled=true;
+   $('address').required=false;
+   status('Card read. Choose Review payment to verify the recipient. No payment has been sent.');
+ }
+ addEventListener('message',event=>{
+   if(port || event.origin!==location.origin || event.data!=='oakgate-nfc-v1' ||
+      event.ports?.length!==1)return;
+   port=event.ports[0];
+   port.onmessage=receive;
+   native.hidden=false;
+ });
+ native.addEventListener('click',()=>{
+   if(!port || pending)return;
+   reset();
+   if($('payment-method').value==='lightning')return status('Choose Automatic to read a card.');
+   const id=crypto.randomUUID();
+   pending={id,expires:Date.now()+30000,timeout:setTimeout(()=>fail(errors.timeout),30000)};
+   button.disabled=true;
+   native.disabled=true;
+   form.querySelector('[type="submit"]').disabled=true;
+   $('send-card-cancel').hidden=false;
+   status('Tap the card in the Android reader or cancel to return to address entry.');
+   port.postMessage('read_card:'+id);
+   // Only a correlation ID leaves the page. The result travels exclusively over the port.
+   location.href='intent://scan/'+id+'#Intent;scheme=oakgatereader;package=dev.safebox.oakgate.pilot.live;end';
+ });
+ $('send-card-cancel').addEventListener('click',cancelNative);
+ form.addEventListener('submit',event=>{if(pending)event.preventDefault();});
+ addEventListener('pagehide',()=>{
+   cancelNative();
+   port?.close();
+   port=null;
+   native.hidden=true;
+ });
 })();

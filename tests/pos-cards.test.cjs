@@ -55,3 +55,53 @@ test('timeout leaves the card unconfirmed and requires read-back',async()=>{
   [...f.timers.values()][0]();assert.equal(f.readers[0].options.signal.aborted,true);
   assert.match(f.el('card-status').textContent,/timed out/);assert.equal(f.calls.filter(c=>c.op==='card-verify').length,0);
 });
+
+function connectAndroid(f,origin='android-app://pos.oakgate.safebox.dev'){
+  const messages=[],port={postMessage:m=>messages.push(m),close(){}};
+  f.context.window.top=f.context.window;
+  f.context.location={origin:'https://pos.oakgate.safebox.dev'};
+  f.context.crypto.randomUUID=()=>crypto.randomUUID();
+  f.events.message({origin,data:'',ports:[port]});
+  if(port.onmessage){
+    assert.equal(messages.shift(),'pos_probe');
+    port.onmessage({data:'oakgate-pos-nfc-v1'});
+  }
+  return {messages,deliver:(id,result)=>port.onmessage({data:id+':'+result})};
+}
+test('native write is opt-in and verification requires a second matching tap',async()=>{
+  const f=fixture({supported:false});await f.init();
+  assert.equal(connectAndroid(f,'https://elsewhere.example').messages.length,0);
+  const a=connectAndroid(f);
+  await f.click('issue-card');await f.click('card-write');
+  assert.deepEqual(a.messages,['pos_ready']);
+  f.el('card-overwrite').checked=true;await f.click('card-write');
+  const [action,id,value]=a.messages.at(-1).split(':');
+  assert.equal(action,'write');assert.equal(value,encoded);
+  assert.equal(f.context.location.href,'intent://card/'+id+'#Intent;scheme=oakgatepos;package=dev.safebox.oakgate.pos;end');
+  f.context.document.hidden=true;f.events.visibilitychange();
+  await a.deliver(id,'written');
+  assert.match(f.el('card-status').textContent,/Write completed/);
+  assert.equal(f.calls.length,1);
+  assert.equal(f.el('card-overwrite').checked,false);
+  await f.click('card-read');
+  const verifyId=a.messages.at(-1).split(':')[1];
+  await a.deliver(id,'verified:'+encoded);
+  assert.equal(f.calls.length,1);
+  await a.deliver(verifyId,'verified:'+encoded);
+  await a.deliver(verifyId,'verified:'+encoded);
+  assert.equal(f.calls.length,2);
+  assert.equal(f.calls.at(-1).op,'card-verify');
+  assert.equal(f.calls.at(-1).data.card_payload,encoded);
+  assert.match(f.el('card-status').textContent,/paired and verified/);
+});
+test('wrong card, cancellation and navigation never verify a native result',async()=>{
+  const f=fixture();await f.init();const a=connectAndroid(f);await f.click('issue-card');
+  for(const mode of ['wrong','stop','leave']){
+    await f.click('card-read');
+    const id=a.messages.at(-1).split(':')[1];
+    if(mode==='stop')await f.click('card-stop');
+    if(mode==='leave')f.events.pagehide();
+    await a.deliver(id,'verified:'+(mode==='wrong'?'different':encoded));
+    assert.equal(f.calls.length,1);
+  }
+});

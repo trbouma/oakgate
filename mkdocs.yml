@@ -88,6 +88,7 @@ nav:
       - Record paths and fingerprints: 041-record-fingerprint-labels.md
       - Record management roadmap: 042-record-management-roadmap.md
       - POS NFC cards: 025-pos-nfc-cards.md
+      - Android POS 0.6 milestone: 047-android-pos-nfc-milestone.md
       - Everyday NFC card trust: 029-nfc-card-trust.md
       - NFC cards and payment execution: 026-nfc-card-payments.md
       - Keycloak NFC login: 027-keycloak-nfc-login.md
@@ -102,6 +103,7 @@ nav:
       - Keycloak on Beelink: 002-keycloak-beelink.md
       - Authentication design: 001-authentication-design.md
       - Sessions and wallet custody: 044-session-authentication-and-wallet-custody.md
+      - Mobile API design (proposal): 046-mobile-api-design.md
 
   - QR Scan: qr-scan.md
 

@@ -18,12 +18,12 @@
     clear();visible=true;const run=generation;
     $('pos-payments').hidden=true;$('card-balance-panel').hidden=false;
     $('card-balance-close').textContent='Cancel';
-    if(!isSecureContext || typeof window.NDEFReader!=='function'){
+    if(!window.posNativeNfc && (!isSecureContext || typeof window.NDEFReader!=='function')){
       message('Reading cards requires a compatible NFC-enabled browser, such as Chrome on Android.');return;
     }
     active=new AbortController();const controller=active;
     timeout=setTimeout(()=>{if(run===generation){stop();message('Card reading timed out. Cancel and try again.');}},30000);
-    const reader=new window.NDEFReader();
+    const reader=window.posNativeNfc?.reader('balance','balance') ?? new window.NDEFReader();
     reader.onreading=({message:read})=>{
       if(run!==generation || active!==controller)return;
       const records=read?.records,r=records?.[0];stop();
@@ -79,7 +79,7 @@
   $('card-balance-asset').addEventListener('change',renderBalance);
   $('card-balance-close').addEventListener('click',clear);
   addEventListener('pagehide',()=>{if(visible)clear();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden && visible)clear();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && visible && !window.posNativeNfc?.pending('balance'))clear();});
   document.addEventListener('pos-session-end',()=>{if(visible)clear();});
   window.startPOSCardBalance=call=>{signed=call;};
 })();

@@ -1,0 +1,73 @@
+# OakGate Android apps
+
+Open this directory as one Android Studio project. The two installable apps
+share the Custom Tab host in `shared` and have distinct signing identities.
+
+- [OakGate POS](pos/README.md) handles issuance, verification, payments,
+  balance reads and record requests. See the [milestone](../docs/047-android-pos-nfc-milestone.md)
+  and [preserved signed APK](releases/pos-0.6/oakgate-pos-0.6.apk).
+- OakGate NFC Pilot in `app` is the wallet experiment. Its Send handoff
+  still needs the Chrome port negotiation and intent handling verified in POS.
+
+## OakGate NFC Pilot wallet
+
+Use **OakGate NFC Pilot** for the live test on oakgate.safebox.dev. The
+separately installed debug app can browse OakGate but cannot activate the
+native button. Chrome and NFC are required. Use test accounts and cards.
+
+## Build and connect
+
+Build with SDK 35 and JDK 17 or 21. The release variant appends .live to
+the application ID. Sign with the dedicated pilot key on the build Mac.
+Keep the private key and password out of Git and off the server.
+
+~~~sh
+./gradlew testReleaseUnitTest assembleRelease
+keydir="$HOME/.android/oakgate-nfc-pilot"
+tools="$ANDROID_HOME/build-tools/35.0.0"
+cd app/build/outputs/apk/release
+"$tools/apksigner" sign --ks "$keydir/pilot.p12" --ks-pass file:"$keydir/store.pass" --out oakgate-nfc-pilot.apk app-release-unsigned.apk
+"$tools/apksigner" verify --print-certs oakgate-nfc-pilot.apk
+"$ANDROID_HOME/platform-tools/adb" install -r oakgate-nfc-pilot.apk
+~~~
+
+For a regular deployment set OAKGATE_ANDROID_PILOT_SHA256 to the
+colon-separated SHA-256 signing certificate fingerprint in the operator
+environment. Recreate only the app. Verify the HTTPS assetlinks.json
+response lists only the intended pilot identity. This grants origin-level
+messaging. Never use the debug key. Unset the variable and recreate the
+app to withdraw the association. Allow for browser caching.
+
+Without [Digital Asset Links](https://developer.chrome.com/docs/android/post-message-twa)
+the site still works and the Android action remains hidden. The device needs
+network access to the home and Keycloak. No app-specific login is required.
+
+## Device test
+
+1. Open OakGate NFC Pilot and sign in. Go to Send, choose Automatic, enter an
+   amount and select **Read card with Android**. The standard Web NFC button
+   remains separate. If the Android button is missing, check the app signing
+   fingerprint, Chrome, deployed script, home origin and association.
+2. Tap a test recipient card. Expect the reader to close and the same amount
+   to remain. Review the recipient against the normal Web NFC path. Stop
+   before confirming. No card data should appear in URLs, logs or storage.
+3. Try an unrelated tag, disabled NFC, Back, timeout, reload and logging out
+   in another tab during a read. Verify the card is discarded, a new scan
+   is possible and address entry remains usable. Test app switching and
+   process death. A lost port requires reopening the app.
+4. Run `node --test tests/send*.test.cjs` and the Python Send, card payment,
+   Android session and Acorn boundary tests from the repository root.
+
+## Handoff
+
+Chrome validates the origin, then the app requests a channel targeting that
+same origin. The Send document retains the transferred port. Its button sends
+a random per-read ID over that port and uses a package-specific intent with
+only that ID to foreground the reader. The intent alone cannot authorize a
+scan. The activity claims the matching in-memory request once. Navigation
+invalidates the pending read. The page checks the ID, timeout, payload bounds
+and original form session before filling card_payload. Normal server-side
+card resolution and payment confirmation remain mandatory.
+
+To disable the pilot remove the Android button and the pilot association.
+Browser NFC, authentication and existing payment routes remain independent.

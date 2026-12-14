@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   let signed, current, timer, tick, generation = 0, code = '', storageKey, loaded = false, working = false, celebrated = false;
   let nfcController, nfcTimer, nfcBusy = false, receiptState, nfcAttemptKey;
-  const nfcSupported = () => window.isSecureContext && 'NDEFReader' in window;
+  const nfcSupported = () => !!window.posNativeNfc || (window.isSecureContext && 'NDEFReader' in window);
   function stopNFC() { if(nfcController)nfcController.abort(); nfcController=null; clearTimeout(nfcTimer); $('stop-pay-nfc').hidden=true; }
   const labels = {pending:'Waiting for payment', unavailable:'Checking payment status', preparing:'Preparing request…',
     detected:'Payment detected — confirming in background', complete:'Received', expired:'Request expired',
@@ -141,12 +141,12 @@
     if(working || nfcBusy || !current || receiptState!=='pending' || !nfcSupported())return;
     stopNFC(); const requestKey=current.request_key;
     const controller=new AbortController(); nfcController=controller;
-    const reader=new window.NDEFReader();
+    const reader=window.posNativeNfc?.reader('payment',$('receipt-amount').textContent) ?? new window.NDEFReader();
     $('pay-nfc-status').textContent='Tap a card issued by this OakGate home to pay the displayed amount. No PIN is requested.';
     $('stop-pay-nfc').hidden=false;
     nfcTimer=setTimeout(()=>{stopNFC();$('pay-nfc-status').textContent='Card reading timed out.';},30000);
     reader.onreading=event=>{
-      if(nfcController!==controller || !current || current.request_key!==requestKey)return;
+      if(nfcController!==controller || !current || current.request_key!==requestKey || receiptState!=='pending' || nfcAttemptKey===requestKey)return;
       const records=event.message?.records, record=records?.[0]; stopNFC();
       if(records?.length!==1 || record.recordType!=='mime' || record.mediaType!=='application/vnd.oakgate.card' || !record.data || record.data.byteLength<100 || record.data.byteLength>400){
         $('pay-nfc-status').textContent='This is not an OakGate payment card.';return;
@@ -186,7 +186,7 @@
   addEventListener('pagehide',()=>{stop();stopNFC();});
   // Stop hardware access when leaving the page or ending the terminal session.
   if(document.addEventListener){
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopNFC();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden && !window.posNativeNfc?.pending('payment'))stopNFC();});
     document.addEventListener('pos-session-end',()=>{stopNFC();stop();});
   }
   window.startPOSReceiving=async (caller, terminal)=>{
