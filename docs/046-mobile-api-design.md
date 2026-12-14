@@ -2,6 +2,8 @@
 
 **Proposal · 14 December 2026 · Android NFC first**
 
+For the subsequent [wallet pilot results](049-android-wallet-nfc-milestone.md) and the broader [web-first architecture decision](050-web-first-native-capabilities.md), see 049 and 050.
+
 For the implemented POS application and physical acceptance results, see the
 [Android POS milestone](047-android-pos-nfc-milestone.md). This proposal
 describes the separate wallet experiment.
