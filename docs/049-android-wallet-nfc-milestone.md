@@ -26,9 +26,9 @@ After the phone test, the hosted page was updated to skip the first exit
 warning for up to 1.8 seconds during a native reader launch. A visibility
 change, cancellation or completion ends the exception. The countdown keeps
 running. The existing form still handles recipient review and confirmation.
-The updated scripts were verified on the live site. A physical retest of
-the warning is pending. Open a fresh test share, launch the reader, cancel,
-then check that leaving an active share normally still warns.
+The updated scripts were verified on the live site. On 14 December 2026 the
+operator repeated the NFC record share on the Samsung and confirmed the reader
+opened without the warning. Automated tests cover the warning on ordinary exits.
 
 ## Architecture and compatibility
 
