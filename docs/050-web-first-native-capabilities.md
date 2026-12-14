@@ -136,3 +136,8 @@ Keep optional features disabled for users who cannot meet the corresponding
 recovery and verification requirements. Decide which actions warrant added
 approval, what evidence qualifies, and who handles loss of every credential
 before a production rollout.
+
+## Related proposal
+
+[Bearer Acorns](051-bearer-acorns.md) explores how a recipient could spend
+with a funded card before linking a sign-in to the same wallet.
