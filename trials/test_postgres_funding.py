@@ -1,6 +1,6 @@
 """Disposable PostgreSQL only. No ambient DSNs, TCP listeners or external wallets."""
 import asyncio
-from contextlib import closing
+from contextlib import closing, contextmanager
 import os
 from pathlib import Path
 import shutil
@@ -23,8 +23,8 @@ from trials.test_gift_settlement import (AmbiguousSwapError, CASH, RED, BLUE, RE
                                          approved_batch, balances, lab)
 
 
-@pytest.fixture
-def cluster():
+@contextmanager
+def isolated_cluster():
     if not all(shutil.which(name) for name in ('initdb', 'pg_ctl', 'psql')):
         pytest.skip('Requires local PostgreSQL tools')
     with tempfile.TemporaryDirectory(prefix='og-', dir='/tmp') as root:
@@ -48,24 +48,36 @@ def cluster():
                 return URL.create('postgresql+psycopg', username=user, database='isolated_gift_test',
                                   query={'host': root}).render_as_string(hide_password=False)
             admin = url('migrator')
-            pg.initialize(admin)
             engine = postgres_engine(admin)
             try:
-                with engine.begin() as db:
-                    db.exec_driver_sql('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO runtime')
-                    db.exec_driver_sql('GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO runtime')
-                for step in (pg.upgrade_bindings, pg.upgrade_bearer, pg.upgrade_provisioning, pg.upgrade_gifts):
-                    step(admin, 'runtime')
-                with engine.begin() as db:
-                    db.exec_driver_sql("""GRANT SELECT ON alembic_version,wallets,wallet_bindings,
-                        outgoing_payments,bearer_wallets,bearer_provisions,gift_lifecycle,gift_transfers TO funding""")
-                    db.exec_driver_sql("""GRANT UPDATE (state,event_id,encrypted_evidence,
-                        lease,lease_until,next_attempt) ON gift_transfers TO funding""")
+                with engine.connect() as db:
+                    assert db.exec_driver_sql('SHOW listen_addresses').scalar_one() == ''
+                    if os.getenv('OAKGATE_TRIAL_PG_MAJOR'):
+                        version = int(db.exec_driver_sql('SHOW server_version_num').scalar_one())
+                        assert version // 10000 == int(os.environ['OAKGATE_TRIAL_PG_MAJOR'])
                 yield admin, url('runtime'), url('funding'), engine
             finally:
                 engine.dispose()
         finally:
             run('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop')
+
+
+@pytest.fixture
+def cluster():
+    with isolated_cluster() as target:
+        admin, _, _, engine = target
+        pg.initialize(admin)
+        with engine.begin() as db:
+            db.exec_driver_sql('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO runtime')
+            db.exec_driver_sql('GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO runtime')
+        for step in (pg.upgrade_bindings, pg.upgrade_bearer, pg.upgrade_provisioning, pg.upgrade_gifts):
+            step(admin, 'runtime')
+        with engine.begin() as db:
+            db.exec_driver_sql("""GRANT SELECT ON alembic_version,wallets,wallet_bindings,
+                outgoing_payments,bearer_wallets,bearer_provisions,gift_lifecycle,gift_transfers TO funding""")
+            db.exec_driver_sql("""GRANT UPDATE (state,event_id,encrypted_evidence,
+                lease,lease_until,next_attempt) ON gift_transfers TO funding""")
+        yield target
 
 
 @pytest.fixture

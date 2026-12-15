@@ -20,6 +20,15 @@
                 <data android:scheme="oakgatereader" android:host="scan" />
             </intent-filter>
         </activity>
+        <activity android:name=".GiftActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="oakgatereader" android:host="gift" />
+            </intent-filter>
+        </activity>
         <service android:name="androidx.browser.customtabs.PostMessageService" android:exported="true" />
     </application>
 </manifest>

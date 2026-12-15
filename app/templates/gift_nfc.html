@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block content %}
+<h1 class="account-page-title">Gift cards</h1>
+<section class="wallet-panel nfc-panel" id="gift-pilot" data-csrf="{{ csrf }}">
+  <p>Write and check an inactive card. No funds will move. Keep the card until funding and activation become available.</p>
+  <p role="status" aria-live="polite" id="gift-status">Open this page in an OakGate Android wallet with gift writing enabled.</p>
+  <div id="gift-launch" hidden>
+    <button type="button" class="primary-action nfc-action" id="gift-open">Open NFC</button>
+    <button type="button" class="secondary-action nfc-action" id="gift-cancel">Cancel</button>
+  </div>
+  <div id="gift-controls" hidden>
+    <h2>Prepare a gift</h2>
+    <p>Enter whole amounts. Leave any asset you do not want blank.</p>
+    {% for item in limits %}
+    <label>{{ 'Cash · sats' if item.asset == 'cash' else item.unit ~ ' · ' ~ item.mint }}
+      <input type="number" min="1" step="1" max="{{ item.amount }}" inputmode="numeric"
+        data-asset="{{ item.asset }}" data-mint="{{ item.mint }}" data-unit="{{ item.unit }}">
+    </label>
+    {% endfor %}
+    <button type="button" id="gift-prepare" class="primary-action nfc-action">Prepare gift</button>
+    <h2>Prepared gifts</h2>
+    {% for gift in gifts %}
+    <article data-gift="{{ gift.id }}" data-generation="{{ gift.generation }}">
+      <strong>Gift {{ gift.id[:8] }}</strong>
+      <ul>{% for item in gift.assets %}
+        <li>{{ item.amount }} {{ 'sats' if item.asset == 'cash' else item.unit ~ ' · ' ~ item.mint }}</li>
+      {% endfor %}</ul>
+      {% if gift.verified %}<p>Card verified · inactive and unfunded</p>
+      {% elif gift.generation %}
+      <button type="button" data-purpose="verify" class="primary-action nfc-action">Verify same card</button>
+      <button type="button" data-purpose="replace" class="secondary-action nfc-action">Use another blank card</button>
+      {% else %}
+      <button type="button" data-purpose="write" class="primary-action nfc-action">Write card</button>
+      {% endif %}
+    </article>
+    {% else %}<p>No gifts prepared yet.</p>{% endfor %}
+  </div>
+  <a href="/account/cards">Back to NFC cards</a>
+</section>
+<script defer src="/static/wallet-nfc.js?v=3"></script>
+<script defer src="/static/gift-nfc.js?v=1"></script>
+{% endblock %}

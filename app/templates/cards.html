@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block content %}
 <h1 class="account-page-title">{{ _('Your NFC cards') }}</h1><section class="wallet-panel nfc-panel">
+{% if request.app.state.gift_nfc_enabled %}<a href="/account/cards/gifts">Create or verify a gift card</a>{% endif %}
 <p>{{ _('These cards contain random credentials, not wallet private keys. Card sign-in requires enrollment. A PIN is required by default.') }}</p>
 {% for card in cards %}<article><p><strong>{{ _('Card') }} {{ card.id[:8] }}</strong> · {{ _('Revoked') if card.revoked else _('Verified') if card.activated else _('Not verified') }}</p>
 {% if not card.revoked and card.login_request in ['requested', 'active'] %}

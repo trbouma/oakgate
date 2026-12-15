@@ -117,6 +117,10 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     from app.pos_records import router as pos_records_router
     app.include_router(pos_records_router)
     from app.nfc_routes import router as nfc_router
+    from app import gift_nfc
+    app.state.gift_nfc_enabled = gift_nfc.enabled(app, fingerprint)
+    if app.state.gift_nfc_enabled:
+        app.include_router(gift_nfc.router)
     app.include_router(nfc_router)
     from app.nfc_login import router as nfc_login_router
     app.include_router(nfc_login_router)

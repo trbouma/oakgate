@@ -122,13 +122,15 @@ writer while outstanding transfers exist.
 ## Isolated verification
 
 Run from OakGate with the matching sibling Acorn checkout. The PostgreSQL
-trial needs local initdb, pg_ctl and psql. Each case creates its own
+trials need local initdb, pg_ctl, psql, pg_dump and pg_restore from the
+same PostgreSQL installation on PATH. Each case creates its own
 temporary cluster with TCP disabled and a private Unix socket, bootstraps
 the schema with separate roles, imports synthetic wallets and stops the
 cluster on exit. It does not use an existing database URL.
 
 ~~~sh
-.venv/bin/python -B -m pytest -p no:cacheprovider -q trials/test_postgres_funding.py
+OAKGATE_TRIAL_PG_MAJOR=17 .venv/bin/python -B -m pytest -p no:cacheprovider -q \
+  trials/test_postgres_funding.py trials/test_joint_gift_restore.py
 .venv/bin/python -B -m pytest -p no:cacheprovider -q trials/test_gift_settlement.py
 .venv/bin/python -B -m pytest -p no:cacheprovider -q tests/test_acorn_boundary.py tests/test_gift*.py
 ~~~
@@ -139,8 +141,41 @@ dispatch, preflight rejection, journal loss, excessive grants and operator
 recovery. The mints and relays were simulated. All wallet rows matched
 before and after the mixed recovery.
 
-Before a live pilot, repeat on the deployed PostgreSQL major version,
-rehearse joint backup recovery and verify the same reservation checks
-on any Acorn dependency update. Complete independent NFC verification,
+### Joint recovery rehearsal on PostgreSQL 17.11
+
+On 15 December 2026 all four PostgreSQL funding trials and both joint
+restore trials passed locally with OakGate a0ec9dd and Acorn 0049de5.
+The server and dump tools matched Beelink's PostgreSQL release. The trials
+used disposable keys, synthetic wallets, simulated mints and an in-memory
+relay. No production data, credentials or backup files were used.
+
+Each joint test lost a mint response after the sender swap. With writers
+stopped, it encrypted a custom PostgreSQL dump and backed up the encrypted
+Acorn journal through SQLite's backup API. It restored the dump into a
+second empty cluster with matching roles, opened a separate journal copy,
+compared all public table contents and the audit sequence, and checked
+runtime and worker grants. The simulated mints and relay retained their
+external state across the restore.
+
+| Lost response | Result after two reconciliation calls |
+| --- | --- |
+| First Cash transfer | Gift received 5 sats once. Both Clear transfers stayed approved and unstarted. |
+| Final Clear transfer | Gift held 5 sats and 8 credits from each of two issuers. Earlier deliveries kept their event IDs and incurred no new debit. |
+
+The wrong journal key was rejected. An older journal lacked the attempted
+operation and could not release the giver's reservation. Another wallet
+remained available. With the matched pair, only the missing recipient
+refresh ran. The giver's remaining balances matched the quotes, wallet
+rows and bindings stayed unchanged, and the card remained inactive.
+
+For an operational restore, pause all writers before copying either store.
+Keep the paired checksums, schema revision and key references together.
+Protect the custody, journal and backup keys separately. Restore to an
+isolated target first. Never replay an older pair over later payments.
+These tests cover application recovery with simulated external state.
+They do not exercise production backup automation or live mint recovery.
+
+Before a live pilot, verify the same reservation checks on any Acorn
+dependency update. Complete independent NFC verification,
 authenticated approval, partial-batch review and credential activation.
 See [gift lifecycle](062-gift-lifecycle.md) for checkout and disposition.

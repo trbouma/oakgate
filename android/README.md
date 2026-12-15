@@ -16,6 +16,13 @@ Use **OakGate NFC Pilot** for the live test on oakgate.safebox.dev. The
 separately installed debug app can browse OakGate but cannot activate the
 native button. Chrome and NFC are required. Use test accounts and cards.
 
+## Wallet 0.4 gift pilot
+
+[Phase 5C.4](../docs/067-android-gift-nfc.md) adds a dedicated inactive
+gift writer and read-back activity. The gift capability requires an
+enabled server and the signed wallet pilot. It cannot fund or activate
+a card. Keep the existing signed 0.3 APK for regression checks.
+
 ## Wallet 0.3 pilot
 
 The archived build is [oakgate-wallet-0.3.apk](releases/wallet-0.3/oakgate-wallet-0.3.apk)

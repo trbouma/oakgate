@@ -11,8 +11,9 @@ should cost her a retry, with no money tied up. A successful tap never
 authorizes payment. Alice keeps the card until she sees **Ready to give**.
 
 [Preparation (060)](060-wallet-provisioning.md) is an internal, disabled-by-default
-service. It can initialize an unfunded Acorn. The screens, native writer,
-funding and activation below are proposed. There is no public gift action today.
+service. [Phase 5C.4](067-android-gift-nfc.md) adds an opt-in Android
+pilot for preparation, writing and verification. Funding, activation and
+checkout below remain proposed.
 
 ## What Alice sees
 
@@ -181,7 +182,7 @@ an action. A missing response is never evidence that an operation failed.
 
 ## Responsibilities and implementation order
 
-**Phase 5D — Wallet writing.** Follow the [Android wallet bridge](049-android-wallet-nfc-milestone.md)
+**Phase 5C.4 — Wallet writing pilot.** Follow the [Android wallet bridge](049-android-wallet-nfc-milestone.md)
 and [web-first architecture](050-web-first-native-capabilities.md). Keep
 the UI and authentication in the hosted wallet. Negotiate a dedicated
 gift write and read-back capability over the verified wallet origin channel.

@@ -10,4 +10,8 @@
     <string name="connecting">Connecting to OakGate. Keep the card away until prompted.</string>
     <string name="remove">Remove the card from your phone.</string>
     <string name="record">OakGate · Record recipient\n\noakgate.safebox.dev\n\nHold the card near your phone. Review the recipient before sharing.</string>
+    <string name="gift_write">Write blank gift card</string>
+    <string name="gift_confirm">OakGate · Gift card\n\noakgate.safebox.dev\n\nWrite an inactive credential to one blank NFC card? No funds will move. Keep the card away until prompted.</string>
+    <string name="gift_hold">Hold one blank card against your phone until the write and read-back finish.</string>
+    <string name="gift_check">Hold the same gift card against your phone to verify it. No data will be written.</string>
 </resources>

@@ -12,9 +12,16 @@ final class Bridge {
     static final int TIMEOUT = 30_000;
     private Consumer<String> port;
     private String pending;
+    private GiftRequest gift;
     private long deadline;
     private boolean claimed, record;
     private long suspendedUntil;
+
+    private void clearRequest() {
+        if (gift != null) gift.cancel();
+        gift = null;
+        pending = null;
+    }
 
     boolean isSuspended() { return suspendedUntil != 0; }
 
@@ -33,7 +40,7 @@ final class Bridge {
     boolean isRecord() { return record; }
 
     void close() {
-        pending = null;
+        clearRequest();
         port = null;
         suspendedUntil = 0;
     }
@@ -45,23 +52,44 @@ final class Bridge {
     }
 
     void receive(String message, long now) {
-        if (port == null || message == null || message.length() > 64) return;
+        if (port == null || message == null || message.length() > 192) return;
         if (message.equals("wallet_probe")) {
             port.accept("oakgate-wallet-v3");
             return;
         }
+        if (message.equals("gift_probe")) {
+            port.accept(GiftRequest.CAPABILITY);
+            return;
+        }
         if (message.equals("cancel:" + pending)) {
-            pending = null;
+            clearRequest();
         } else if ((pending == null || now >= deadline)
                 && message.matches("read_(card|record):[0-9a-f-]{36}")) {
+            clearRequest();
             record = message.startsWith("read_record:");
             pending = message.substring(message.indexOf(':') + 1);
             deadline = now + TIMEOUT;
             claimed = false;
+        } else if (pending == null || now >= deadline) {
+            GiftRequest next = GiftRequest.parse(message, now);
+            if (next == null) return;
+            clearRequest();
+            gift = next;
+            pending = gift.id;
+            deadline = gift.expires;
+            claimed = false;
         }
     }
 
+    GiftRequest claimGift(String id, long now) {
+        return gift != null && take(id, now) ? gift : null;
+    }
+
     boolean claim(String id, long now) {
+        return gift == null && take(id, now);
+    }
+
+    private boolean take(String id, long now) {
         if (isSuspended() || claimed || pending == null || !pending.equals(id) || now >= deadline) return false;
         claimed = true;
         return true;
@@ -69,7 +97,7 @@ final class Bridge {
 
     void complete(String id, String result, long now) {
         if (!claimed || pending == null || !pending.equals(id)) return;
-        pending = null;
+        clearRequest();
         if (now < deadline) port.accept(id + ":" + result);
     }
 
