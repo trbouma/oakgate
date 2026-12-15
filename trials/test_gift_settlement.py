@@ -106,16 +106,16 @@ def test_round_trip(lab, assets, action):
 
     async def run():
         await seed(wallets, mints, assets)
-        gift = Gift('giver', deadline=30)
         funded = {asset: 5 if asset == CASH else 8 for asset in assets}
+        gift = Gift('giver', deadline=30, balances=funded)
         delivered = {asset: 1 if asset == CASH else 8 for asset in assets}
         retained = {asset: 7 if asset == CASH else 8 for asset in assets}
         events = set()
         for purpose, amounts in [('fund', funded), (action, delivered)]:
             if purpose == 'redeem':
-                assert gift.decide(29, assets, claimant='holder')
+                assert gift.decide(29, claimant='holder')
             elif purpose == 'return':
-                assert gift.decide(30, assets)
+                assert gift.decide(30)
             plan = await wallets.plan(purpose, amounts, 5, journal=journal())
             for t in plan:
                 if purpose != 'fund':
@@ -140,7 +140,9 @@ def test_round_trip(lab, assets, action):
                 expected = amounts[asset] + (retained[asset] if purpose == 'return' else 0)
                 assert (await balances(wallets, t.destination))[asset] == expected
                 if purpose != 'fund':
-                    assert gift.delivered(asset, t.destination)
+                    assert gift.delivered(asset, t.destination, result['recipient_amount'],
+                                          fee=t.leg.sender_fee + t.leg.receiver_fee)
+                    assert gift.accepted == (purpose == 'redeem')
             assert wallets.funding_confirmed(journal())
             assert await balances(wallets, plan[0].source) == (retained if purpose == 'fund' else {})
             expected = {a: amounts[a] + (retained[a] if purpose == 'return' else 0) for a in assets}
