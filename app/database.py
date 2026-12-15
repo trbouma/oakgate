@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
-from app.migrations import sqlite_schema, wallet_bindings
+from app.migrations import bearer, sqlite_schema, wallet_bindings
 from app.migrations.baseline import OBJECTS
 from app.db_diagnostics import diagnostic
 
@@ -45,10 +45,11 @@ def initialize_sqlite(path):
     # Legacy SQLite bootstrap only. PostgreSQL never performs runtime DDL.
     with closing(sqlite3.connect(path, timeout=5)) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        if sqlite_schema.version(db) == wallet_bindings.REVISION:
+        revision = sqlite_schema.version(db)
+        if revision in (wallet_bindings.REVISION, bearer.REVISION):
             sqlite_schema.validate(db)
-            return True
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='wallet_bindings'").fetchone():
+            return revision
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name IN ('wallet_bindings','bearer_wallets','bearer_issuances','bearer_funding')").fetchone():
             raise StorageError('Unversioned wallet bindings. Stop and check the schema.')
         for item in OBJECTS:
             if item['type'] == 'table':
@@ -93,7 +94,7 @@ class Database:
             try:
                 with self.engine.connect() as connection:
                     phase = 'schema_and_permissions'
-                    self.has_bindings = verify(connection, runtime=True) == wallet_bindings.REVISION
+                    self.revision = verify(connection, runtime=True)
             except Exception as error:
                 self.engine.dispose()
                 raise StorageError('PostgreSQL schema or runtime role is not ready; ' + diagnostic(error, phase)) from None
@@ -104,7 +105,9 @@ class Database:
             self.path = directory / 'custody.sqlite3'
             fd = os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600)
             os.close(fd)
-            self.has_bindings = bool(initialize_sqlite(self.path))
+            self.revision = initialize_sqlite(self.path)
+        self.has_bearer_storage = self.revision == bearer.REVISION
+        self.has_bindings = self.has_bearer_storage or self.revision == wallet_bindings.REVISION
 
     def connect(self):
         if self.engine is not None:

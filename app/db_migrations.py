@@ -13,7 +13,7 @@ from sqlalchemy.pool import NullPool
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import StorageError, refuse_sqlite_cutover
-from app.migrations import wallet_bindings
+from app.migrations import bearer, wallet_bindings
 from app.migrations.baseline import REVISION, SchemaMismatch
 from app.migrations.sqlite_schema import validate, version
 
@@ -33,7 +33,13 @@ def check(path, *, preflight=False):
         revision = version(db)
         result = {'revision': revision, 'baseline': REVISION,
                   'missing_objects': [x['name'] for x in missing]}
-        if preflight:
+        if revision == bearer.REVISION:
+            counts = bearer.check_storage(db.execute)
+            result.update(bindings=counts['personal'], bearer_wallets=counts['bearer'])
+            if preflight:
+                result['wallets'] = wallet_bindings.validate_owners(db.execute(
+                    'SELECT w.owner,w.status FROM wallets w JOIN wallet_bindings b ON w.owner=b.owner'))
+        elif preflight:
             result['wallets'] = wallet_bindings.validate_owners(db.execute('SELECT owner,status FROM wallets'))
         if revision == wallet_bindings.REVISION:
             result['bindings'] = wallet_bindings.check_coverage(db.execute)
@@ -52,7 +58,7 @@ def backup_database(path, backup):
     return str(backup)
 
 
-def upgrade(path, backup, *, bindings=False):
+def upgrade(path, backup, *, bindings=False, bearer_storage=False):
     refuse_sqlite_cutover(path)
     # BEGIN IMMEDIATE serializes the whole validation/backup/DDL/version operation.
     # All app/worker writers must also be stopped before maintenance.
@@ -65,7 +71,13 @@ def upgrade(path, backup, *, bindings=False):
                 db = connection.connection.driver_connection
                 validate(db)
                 target = wallet_bindings.REVISION if bindings else REVISION
-                if version(db) == wallet_bindings.REVISION:
+                if bearer_storage:
+                    if bindings or version(db) != wallet_bindings.REVISION:
+                        raise SchemaMismatch('Bearer storage requires revision 0002')
+                    target = bearer.REVISION
+                    wallet_bindings.validate_owners(db.execute('SELECT owner,status FROM wallets'))
+                    wallet_bindings.check_coverage(db.execute)
+                elif version(db) in (wallet_bindings.REVISION, bearer.REVISION):
                     raise SchemaMismatch('Wallet bindings already installed. Use check.')
                 if bindings:
                     wallet_bindings.validate_owners(db.execute('SELECT owner,status FROM wallets'))
@@ -73,13 +85,16 @@ def upgrade(path, backup, *, bindings=False):
                 config = Config()
                 config.set_main_option('script_location', str(Path(__file__).parent / 'migrations'))
                 config.attributes.update(connection=connection, oakgate_verified=True,
-                                         verified_binding_upgrade=bindings)
+                                         verified_binding_upgrade=bindings, verified_bearer_upgrade=bearer_storage)
                 command.upgrade(config, target)
                 if version(db) != target or validate(db):
                     raise SchemaMismatch('Incomplete baseline after upgrade')
                 result = {'revision': target, 'backup': saved}
                 if bindings:
                     result['bindings'] = wallet_bindings.check_coverage(db.execute)
+                if bearer_storage:
+                    counts = bearer.check_storage(db.execute)
+                    result.update(bindings=counts['personal'], bearer_wallets=counts['bearer'])
                 connection.commit()
                 return result
             except BaseException:
@@ -92,7 +107,7 @@ def upgrade(path, backup, *, bindings=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
-    for name in ('check', 'check-bindings', 'upgrade', 'upgrade-bindings'):
+    for name in ('check', 'check-bindings', 'upgrade', 'upgrade-bindings', 'upgrade-bearer'):
         cmd = sub.add_parser(name)
         cmd.add_argument('--database', required=True, type=Path)
         if name == 'upgrade-bindings':
@@ -106,7 +121,8 @@ def main():
         if args.action.startswith('check'):
             result = check(args.database, preflight=args.action == 'check-bindings')
         else:
-            result = upgrade(args.database, args.backup, bindings=args.action == 'upgrade-bindings')
+            result = upgrade(args.database, args.backup, bindings=args.action == 'upgrade-bindings',
+                             bearer_storage=args.action == 'upgrade-bearer')
     except SQLAlchemyError:
         parser.exit(1, 'Migration failed; transaction rolled back. Keep the backup and investigate before retrying.\n')
     except (ValueError, OSError, sqlite3.Error, StorageError) as error:

@@ -69,6 +69,8 @@ nav:
       - Wallet bindings (Phase 2): 053-wallet-binding-migration.md
       - Comparing wallet access (Phase 3): 054-wallet-binding-comparison.md
       - Resolving wallet access (Phase 4): 055-wallet-resolution.md
+      - Bearer card trial (Phase 5): 056-bearer-card-trial.md
+      - Bearer wallet storage (Phase 5B): 057-bearer-storage.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md

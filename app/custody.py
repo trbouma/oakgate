@@ -7,6 +7,7 @@ import re
 import json
 import secrets
 from app.database import Database, INTEGRITY_ERRORS, StorageError
+from app.migrations import bearer
 from app.migrations.wallet_bindings import check_coverage
 import time
 from contextlib import closing
@@ -83,16 +84,20 @@ class CustodyStore:
         self.database = Database(directory, database_url)
         self.path = self.database.path
         self.explicit_bindings = explicit_bindings
-        if explicit_bindings:
+        if explicit_bindings or self.database.has_bearer_storage:
             try:
                 if not self.database.has_bindings:
                     raise StorageError('Explicit resolution requires revision 0002')
                 with closing(self.connect()) as db:
-                    check_coverage(db.execute)
+                    if self.database.has_bearer_storage:
+                        bearer.check_storage(db.execute)
+                    else:
+                        check_coverage(db.execute)
             except Exception:
                 self.database.close()
                 raise
-            logging.getLogger('uvicorn.error.oakgate.bindings').info('wallet_resolution explicit ready')
+            if explicit_bindings:
+                logging.getLogger('uvicorn.error.oakgate.bindings').info('wallet_resolution explicit ready')
         with closing(self.connect()) as db, db:
             db.execute("INSERT INTO lightning_handles(normalized_handle,owner) SELECT p.normalized_handle,p.owner FROM user_preferences p JOIN wallets w ON p.owner=w.owner WHERE w.status='active' ON CONFLICT DO NOTHING")
 
@@ -223,6 +228,8 @@ class CustodyStore:
         return {'material': payload['material'], 'status': row['status']}
 
     def insert(self, owner, material, status):
+        if self.database.has_bearer_storage and not re.fullmatch('[0-9a-f]{64}', owner):
+            raise StorageError('Personal wallet requires an account key')
         wallet_id = hashlib.sha256(material['npub'].encode()).hexdigest()
         try:
             with closing(self.connect()) as db, db:
@@ -240,6 +247,8 @@ class CustodyStore:
             raise AlreadyConnected from None
 
     def acquire(self, owner):
+        if self.database.has_bearer_storage and owner.startswith('bearer:'):
+            raise StorageError('Bearer setup is disabled')
         token = secrets.token_urlsafe(24)
         with closing(self.connect()) as db, db:
             changed = db.execute('UPDATE wallets SET lease=?,lease_until=? WHERE owner=? AND lease_until<?',
@@ -259,6 +268,8 @@ class CustodyStore:
             raise Busy
 
     def release(self, owner, token, active=False):
+        if self.database.has_bearer_storage and active and owner.startswith('bearer:'):
+            raise StorageError('Bearer activation is disabled')
         with closing(self.connect()) as db, db:
             db.execute("UPDATE wallets SET lease=NULL,lease_until=0,status=CASE WHEN ? <> 0 THEN 'active' ELSE status END WHERE owner=? AND lease=?",
                        (int(active), owner, token))
