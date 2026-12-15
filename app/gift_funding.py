@@ -118,10 +118,17 @@ class GiftFunding:
                 or normalize_relay(gift.home_relay) != self.relay or leg not in self.legs):
             raise ValueError('Gift funding terms changed')
 
-    async def submit(self, journal, giver, gift, leg):
+    def progress(self, journal, giver, leg):
+        if giver.pubkey_hex != self.source or leg not in self.legs:
+            raise ValueError('Gift funding terms changed')
+        return journal.checked_status(giver, leg.operation, leg.quote,
+                                      recipient=self.destination, relay=self.relay)
+
+    async def submit(self, journal, giver, gift, leg, *, before_reserve=None):
         self._check(giver, gift, leg)
         return await giver.send_recoverable_funding(
-            journal, leg.operation, leg.quote, recipient=self.destination, relay=self.relay)
+            journal, leg.operation, leg.quote, recipient=self.destination, relay=self.relay,
+            before_reserve=before_reserve)
 
     async def recover(self, journal, giver, gift, leg):
         self._check(giver, gift, leg)
@@ -131,11 +138,8 @@ class GiftFunding:
         events = set()
         for leg in self.legs:
             self._check(giver, gift, leg)
-            try:
-                result = journal.status(giver, leg.operation)
-            except KeyError:
-                return False
-            if (result['state'] != 'confirmed' or not result['event_id']
+            result = self.progress(journal, giver, leg)
+            if (not result or result['state'] != 'confirmed' or not result['event_id']
                     or result['recipient_amount'] != leg.quote.recipient_amount):
                 return False
             events.add(result['event_id'])
@@ -144,9 +148,9 @@ class GiftFunding:
 
 async def settle(journal, sender, receiver, ref, leg, relay):
     """Resume only the original operation and target its exact event."""
-    progress = journal.status(sender, ref)
-    if progress['recipient_amount'] != leg.recipient_amount:
-        raise ValueError('Unexpected journal amount')
+    progress = journal.checked_status(sender, ref, leg, recipient=receiver.pubkey_hex, relay=relay)
+    if progress is None:
+        raise ValueError('Missing transfer journal entry')
     if progress['state'] in ('prepared', 'submitted'):
         progress = await sender.reconcile_sweep(journal, ref, receiver)
     if progress['state'] in ('swapping', 'exported', 'prepared'):

@@ -45,10 +45,10 @@ def lab(tmp_path, monkeypatch, request):
     TransferJournal(path, key, create=True)
     wallets = TrialWallets()
     state = {role: dict(proofs=[], info={}, history=[]) for role in wallets.material}
-    original = wallets.open
+    original = wallets.wallet
 
     def reopen(role):
-        w = original(role)
+        w = original(wallets.material[role])
         data = state[role]
 
         def reload_cash():
@@ -73,7 +73,11 @@ def lab(tmp_path, monkeypatch, request):
         return w
 
     monkeypatch.setattr(wallets, 'open', reopen)
-    return wallets, mints, lambda: TransferJournal(path, key)
+    def journal():
+        return TransferJournal(path, key)
+
+    journal.path, journal.key = path, key
+    return wallets, mints, journal
 
 
 async def seed(wallets, mints, assets):
@@ -203,18 +207,27 @@ def test_lost_acknowledgment_reuses_event(lab, monkeypatch, boundary):
     wallets, mints, journal = lab
     mint = mints[RED[0]]
     mint.interrupt = False
-    advance = TransferJournal._advance
+    from tests.unit.test_clear_wallet_state import MemoryPool
+    publish = MemoryPool.publish
+    accept = module.Acorn.accept_pending_clear_receipt
 
-    def stop(self, row, state, **data):
-        if state == boundary:
-            raise InterruptedError('Acknowledgment lost')
-        return advance(self, row, state, **data)
+    def lose_publish_ack(pool, event):
+        publish(pool, event)
+        if event.kind == 1059:
+            raise InterruptedError('Relay acknowledgment lost')
+
+    async def lose_receipt_ack(receiver, event):
+        await accept(receiver, event)
+        raise InterruptedError('Receipt acknowledgment lost')
 
     async def run():
         await seed(wallets, mints, (RED,))
         transfer, = await wallets.plan('fund', {RED: 16}, 0)
         with monkeypatch.context() as patch:
-            patch.setattr(TransferJournal, '_advance', stop)
+            if boundary == 'submitted':
+                patch.setattr(MemoryPool, 'publish', lose_publish_ack)
+            else:
+                patch.setattr(module.Acorn, 'accept_pending_clear_receipt', lose_receipt_ack)
             with pytest.raises(InterruptedError):
                 await wallets.submit(journal(), transfer)
                 await wallets.recover(journal(), transfer)
@@ -279,4 +292,199 @@ def test_mixed_gift_requires_restore_on_every_mint(lab):
         assert wallets.funding is None
         assert all(m.count == 0 for m in mints.values())
         assert await balances(wallets, 'giver') == {CASH: 16, RED: 16}
+    asyncio.run(run())
+
+
+async def approved_batch(lab, tmp_path, assets, *, key=None):
+    from contextlib import closing
+    import json
+    import time
+    from app import db_migrations
+    from app.custody import CustodyStore
+    from app.gift_provisioning import GiftProvisioner, parse_plan
+    from app.gift_storage import Approval, save_approval
+    from app.wallets import WalletService
+
+    wallets, mints, journal = lab
+    await seed(wallets, mints, assets)
+    key = key or Fernet.generate_key()
+    store = CustodyStore(tmp_path, key)
+    account = 'a' * 64
+    store.insert(account, wallets.material['giver'], 'active')
+    for phase in ('bindings', 'bearer_storage', 'provisions', 'gift_storage'):
+        db_migrations.upgrade(store.path, tmp_path / phase, **{phase: True})
+    amounts = {a: 5 if a == CASH else 8 for a in assets}
+    items = parse_plan(json.dumps([
+        dict(asset='cash', amount=n) if a == CASH else
+        dict(asset='clear', mint=a[0], unit=a[1], amount=n) for a, n in amounts.items()]))
+
+    def reopen():
+        store = CustodyStore(tmp_path, key, explicit_bindings=True)
+        return GiftProvisioner(WalletService(store, wallets, default_relay=RELAY), items)
+
+    service = reopen()
+    request = 'synthetic-request'
+    ident, owner, token = service._reserve(account, request, items, wallets.material['gift'])
+    service._finish(account, request, items, owner, token, True)
+    wallets.provision_id = ident
+    await wallets.plan('fund', amounts, 5)
+    def open_material(material):
+        role = next(k for k, v in wallets.material.items() if v == material)
+        return wallets.open(role)
+
+    wallets.wallet = open_material
+    approval = Approval(wallets.funding, 1, 30, int(time.time()))
+    save_approval(service, account, approval)
+    with closing(service.store.connect()) as db:
+        assert db.execute('SELECT count(*) FROM gift_transfers').fetchone()[0] == len(assets)
+    return reopen, account, approval
+
+
+@pytest.mark.parametrize('assets', [(CASH,), (RED,), (CASH, RED, BLUE)])
+def test_durable_funding(lab, tmp_path, assets):
+    from contextlib import closing
+    from app.custody import Busy
+    from app.gift_settlement import advance_funding
+    from app.gift_storage import load_approval
+
+    async def run():
+        wallets, mints, journal = lab
+        reopen, account, approval = await approved_batch(lab, tmp_path, assets)
+        ident = approval.funding.provision_id
+
+        async def advance(recover=True, generation=1):
+            service = reopen()
+            saved = load_approval(service, account, ident)
+            return await advance_funding(service, account, saved, verified_generation=generation,
+                                         journal=journal(), recover_only=recover)
+
+        store = reopen().store
+        with pytest.raises(ValueError, match='review'):
+            await advance(False, 2)
+        with pytest.raises(ValueError, match='authorization'):
+            await advance()
+        lease = store.acquire(account)
+        with pytest.raises(Busy):
+            await advance(False)
+        store.release(account, lease)
+        for i, leg in enumerate(approval.funding.legs):
+            mint = mints[leg.quote.mint]
+            mint.interrupt = True
+            with pytest.raises(AmbiguousSwapError):
+                await advance(False)
+            assert mint.count == 1
+            # Same operation and net amount, different approved fee ceiling.
+            changed = replace(leg, quote=replace(leg.quote, max_fee=leg.quote.max_fee + 1))
+            wrong_plan = replace(approval.funding, legs=(changed,))
+            with pytest.raises(ValueError, match='different terms'):
+                await wrong_plan.recover(journal(), wallets.open('giver'), wallets.open('gift'), changed)
+            assert mint.count == 1
+            with pytest.raises(Busy):
+                store.acquire(account)
+            with closing(store.connect()) as db:
+                assert db.execute("SELECT count(*) FROM gift_transfers WHERE state='held'").fetchone()[0] == 1
+                assert db.execute('SELECT activated_at FROM gift_lifecycle').fetchone()[0] is None
+            assert await advance() == (i == len(assets) - 1)
+            assert mint.count == 2
+        assert await advance() and await advance(False)
+        assert await balances(wallets, 'gift') == {a: 5 if a == CASH else 8 for a in assets}
+        assert all(mints[a[0]].count == 2 for a in assets)
+        store.release(account, store.acquire(account))
+        with closing(store.connect()) as db:
+            assert db.execute("""SELECT count(DISTINCT event_id) FROM gift_transfers
+                WHERE state='confirmed' AND encrypted_evidence IS NOT NULL""").fetchone()[0] == len(assets)
+            assert db.execute("SELECT count(*) FROM wallets WHERE status='pending'").fetchone()[0] == 1
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('asset', [CASH, RED])
+def test_worker_crash_after_delivery(lab, tmp_path, monkeypatch, asset):
+    from contextlib import closing
+    from app import gift_settlement as worker
+    from app.custody import Busy
+
+    async def run():
+        wallets, mints, journal = lab
+        reopen, account, approval = await approved_batch(lab, tmp_path, (asset,))
+        mints[asset[0]].interrupt = False
+        lost = []
+
+        def interrupt(*args):
+            assert args[-1]['state'] == 'confirmed'
+            lost.append(args)
+            raise InterruptedError('Crash before SQL commit')
+
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, '_record', interrupt)
+            with pytest.raises(InterruptedError):
+                await worker.advance_funding(reopen(), account, approval, journal=journal(),
+                                             verified_generation=1, recover_only=False)
+        with pytest.raises(Busy):
+            await worker.advance_funding(reopen(), account, approval, journal=journal(), verified_generation=1)
+        with closing(reopen().store.connect()) as db, db:
+            db.execute('UPDATE gift_transfers SET lease_until=1')
+        other = TransferJournal(tmp_path / 'empty', Fernet.generate_key(), create=True)
+        with pytest.raises(ValueError, match='journal mismatch'):
+            await worker.advance_funding(reopen(), account, approval, journal=other,
+                                         verified_generation=1, recover_only=False)
+        assert await worker.advance_funding(reopen(), account, approval, journal=journal(), verified_generation=1)
+        with pytest.raises(Busy):
+            worker._record(*lost[0])
+        assert mints[asset[0]].count == 2
+        assert await balances(wallets, 'gift') == {asset: 5 if asset == CASH else 8}
+
+    asyncio.run(run())
+
+
+def test_review_and_delivery_evidence(lab, tmp_path):
+    from contextlib import closing
+    from app.gift_settlement import advance_funding
+
+    async def run():
+        wallets, mints, journal = lab
+        reopen, account, approval = await approved_batch(lab, tmp_path, (CASH, RED))
+        mints[CASH[0]].interrupt = False
+        options = dict(verified_generation=1, recover_only=False)
+        with pytest.raises(ValueError, match='review'):
+            await advance_funding(reopen(), account, replace(approval, return_days=7), journal=journal(), **options)
+        with pytest.raises(ValueError, match='Initialized'):
+            await advance_funding(reopen(), 'b' * 64, approval, journal=journal(), **options)
+        assert not await advance_funding(reopen(), account, approval, journal=journal(), **options)
+        store = reopen().store
+        store.release(account, store.acquire(account))
+        with pytest.raises(ValueError, match='authorization'):
+            await advance_funding(reopen(), account, approval, journal=journal(), verified_generation=1)
+        with closing(store.connect()) as db, db:
+            db.execute("UPDATE gift_transfers SET event_id='wrong' WHERE state='confirmed'")
+        with pytest.raises(ValueError, match='confirmation mismatch'):
+            await advance_funding(reopen(), account, approval, journal=journal(), **options)
+        assert mints[CASH[0]].count == 2 and mints[RED[0]].count == 0
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('asset', [CASH, RED])
+def test_late_receipt_uses_original_event(lab, tmp_path, monkeypatch, asset):
+    from contextlib import closing
+    from app.gift_funding import GiftFunding
+    from app.gift_settlement import advance_funding
+
+    async def run():
+        wallets, mints, journal = lab
+        reopen, account, approval = await approved_batch(lab, tmp_path, (asset,))
+        mints[asset[0]].interrupt = False
+        with monkeypatch.context() as patch:
+            patch.setattr(GiftFunding, 'recover', AsyncMock(side_effect=TimeoutError))
+            with pytest.raises(TimeoutError):
+                await advance_funding(reopen(), account, approval, verified_generation=1,
+                                      journal=journal(), recover_only=False)
+        with closing(reopen().store.connect()) as db:
+            state, event = db.execute('SELECT state,event_id FROM gift_transfers').fetchone()
+            assert state == 'submitted' and event
+        assert await advance_funding(reopen(), account, approval, verified_generation=1, journal=journal())
+        with closing(reopen().store.connect()) as db:
+            assert tuple(db.execute('SELECT state,event_id FROM gift_transfers').fetchone()) == ('confirmed', event)
+        assert mints[asset[0]].count == 2
+
     asyncio.run(run())

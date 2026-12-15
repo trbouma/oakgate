@@ -97,28 +97,34 @@ def load_approval(provisioner, account, ident):
     """Read original terms only. Never infer permission to send from this snapshot."""
     store = provisioner.store
     with closing(store.connect()) as db:
-        draft, assets = _draft(provisioner, db, account, ident)
-        row = db.execute('SELECT * FROM gift_lifecycle WHERE provision=?', (ident,)).fetchone()
-        if not row:
-            raise ValueError('No gift approval')
-        header = _open(store, 'approval:' + ident, row['encrypted_approval'])
-        if (header['version'] != 1 or header['origin'] != row['origin_wallet']
-                or header['origin'] != draft['origin_wallet']
-                or any(header[k] != row[k] for k in ('generation', 'return_days', 'approved_at'))):
-            raise ValueError('Inconsistent gift approval')
-        rows = {r['operation_id']: r for r in db.execute(
-            "SELECT * FROM gift_transfers WHERE provision=? AND purpose='fund'", (ident,))}
-        if len(rows) != len(assets) or set(rows) != set(header['operations']):
-            raise ValueError('Incomplete gift batch')
-        legs = []
-        for item, ref in zip(assets, header['operations'], strict=True):
-            record = rows[ref]
-            quote = FundingQuote(**_open(store, 'fund:' + ref, record['encrypted_intent']))
-            leg = FundingLeg(ref, quote)
-            if (ref != funding_reference(ident, asset_key(item)) or quote.recipient_amount != item['amount']
-                    or _terms(item, leg) != tuple(record[k] for k in
-                        ('operation_id', 'asset', 'input_keyset', 'net', 'fee', 'fee_limit'))):
-                raise ValueError('Inconsistent funding leg')
-            legs.append(leg)
-        plan = GiftFunding(ident, header['source'], header['destination'], header['relay'], tuple(legs))
-        return Approval(plan, header['generation'], header['return_days'], header['approved_at'])
+        return read_approval(provisioner, db, account, ident)
+
+
+def read_approval(provisioner, db, account, ident):
+    """Validate the sealed snapshot inside the caller's transaction."""
+    store = provisioner.store
+    draft, assets = _draft(provisioner, db, account, ident)
+    row = db.execute('SELECT * FROM gift_lifecycle WHERE provision=?', (ident,)).fetchone()
+    if not row:
+        raise ValueError('No gift approval')
+    header = _open(store, 'approval:' + ident, row['encrypted_approval'])
+    if (header['version'] != 1 or header['origin'] != row['origin_wallet']
+            or header['origin'] != draft['origin_wallet']
+            or any(header[k] != row[k] for k in ('generation', 'return_days', 'approved_at'))):
+        raise ValueError('Inconsistent gift approval')
+    rows = {r['operation_id']: r for r in db.execute(
+        "SELECT * FROM gift_transfers WHERE provision=? AND purpose='fund'", (ident,))}
+    if len(rows) != len(assets) or set(rows) != set(header['operations']):
+        raise ValueError('Incomplete gift batch')
+    legs = []
+    for item, ref in zip(assets, header['operations'], strict=True):
+        record = rows[ref]
+        quote = FundingQuote(**_open(store, 'fund:' + ref, record['encrypted_intent']))
+        leg = FundingLeg(ref, quote)
+        if (ref != funding_reference(ident, asset_key(item)) or quote.recipient_amount != item['amount']
+                or _terms(item, leg) != tuple(record[k] for k in
+                    ('operation_id', 'asset', 'input_keyset', 'net', 'fee', 'fee_limit'))):
+            raise ValueError('Inconsistent funding leg')
+        legs.append(leg)
+    plan = GiftFunding(ident, header['source'], header['destination'], header['relay'], tuple(legs))
+    return Approval(plan, header['generation'], header['return_days'], header['approved_at'])

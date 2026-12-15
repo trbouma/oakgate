@@ -173,8 +173,9 @@ dust, charge a different wallet or destroy custody material.
 ## Next engineering work
 
 [Phase 5C.2 storage](065-gift-storage.md) adds an optional offline
-migration and an encrypted approval snapshot. The remaining work is to
-connect those records to an authorized lifecycle.
+migration and an encrypted approval snapshot. [Phase 5C.3](066-gift-funding-recovery.md) exercises funding and
+restart recovery against that storage in isolation. Before going live
+we still need to complete the following checks.
 
 1. Verify the card generation, expiry terms and approved amounts under
    an exclusive spending reservation. Serialize ordinary spending with

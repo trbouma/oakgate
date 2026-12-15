@@ -79,7 +79,7 @@ def matches_wallet_context(user, context):
 
 
 class CustodyStore:
-    def __init__(self, directory, encryption_key, *, database_url=None, explicit_bindings=False):
+    def __init__(self, directory, encryption_key, *, database_url=None, explicit_bindings=False, sync_handles=True):
         self.cipher = Fernet(encryption_key)
         self.database = Database(directory, database_url)
         self.path = self.database.path
@@ -98,6 +98,8 @@ class CustodyStore:
                 raise
             if explicit_bindings:
                 logging.getLogger('uvicorn.error.oakgate.bindings').info('wallet_resolution explicit ready')
+        if not sync_handles:
+            return
         with closing(self.connect()) as db, db:
             db.execute("INSERT INTO lightning_handles(normalized_handle,owner) SELECT p.normalized_handle,p.owner FROM user_preferences p JOIN wallets w ON p.owner=w.owner WHERE w.status='active' ON CONFLICT DO NOTHING")
 
@@ -251,6 +253,11 @@ class CustodyStore:
             raise StorageError('Bearer setup is disabled')
         token = secrets.token_urlsafe(24)
         with closing(self.connect()) as db, db:
+            if self.database.has_gift_storage:
+                from app.gift_reservations import reserved
+                db.execute('BEGIN IMMEDIATE')
+                if reserved(db, owner):
+                    raise Busy
             changed = db.execute('UPDATE wallets SET lease=?,lease_until=? WHERE owner=? AND lease_until<?',
                                  (token, time.time() + 90, owner, time.time())).rowcount
         if not changed:
