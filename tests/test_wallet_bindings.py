@@ -185,8 +185,11 @@ def test_postgres_binding_rehearsal(tmp_path, monkeypatch):
         with engine.connect() as db:
             assert pg.verify(db) == pg.REVISION
         assert pg.upgrade_bindings(admin, role.username) == 2
-        store = CustodyStore(tmp_path, key, database_url=runtime)
+        store = CustodyStore(tmp_path, key, database_url=runtime, explicit_bindings=True)
         try:
+            assert resolve_wallet_owner(store.principal(USER)) == ACTIVE
+            assert resolve_wallet_owner(store.principal(dict(USER, sub='bob'))) == PENDING
+            assert resolve_wallet_owner(store.principal(dict(USER, sub='carol'))) == OTHER
             assert compare_binding(store, USER) == 'active'
             assert compare_binding(store, dict(USER, sub='bob')) == 'pending'
             assert compare_binding(store, dict(USER, sub='carol')) == 'unconnected'
@@ -216,7 +219,8 @@ def test_postgres_binding_rehearsal(tmp_path, monkeypatch):
         engine.dispose()
 
 
-def test_session_survives_upgrade_and_new_wallet_setup_is_atomic(tmp_path):
+@pytest.mark.parametrize('explicit', [False, True])
+def test_session_survives_upgrade_and_new_wallet_setup_is_atomic(tmp_path, explicit):
     import asyncio
     from test_wallets import setup, form, login
 
@@ -229,7 +233,7 @@ def test_session_survives_upgrade_and_new_wallet_setup_is_atomic(tmp_path):
             service.store.insert(owner, {'npub': 'existing', 'relay': service.default_relay}, 'active')
             before = snapshot(service.store)
             runner.upgrade(service.store.path, tmp_path / 'backup', bindings=True)
-            service.store = CustodyStore(tmp_path, key)
+            service.store = CustodyStore(tmp_path, key, explicit_bindings=explicit)
             page = await client.get('/account')
             assert '1,234' in page.text and before == snapshot(service.store)
             other = await login(client, sessions, issuer='https://different.example')
@@ -316,3 +320,103 @@ def test_binding_comparison_states(tmp_path):
         db.execute('PRAGMA foreign_keys=OFF')
         db.execute('INSERT INTO wallet_bindings VALUES (?,?)', (OTHER, OTHER))
     assert compare_binding(store, dict(USER, sub='carol')) == 'orphan'
+
+
+def test_resolution_requires_opt_in_and_verified_coverage(tmp_path, monkeypatch):
+    from app.wallets import configured_service
+    from app.db_diagnostics import SchemaValidationError
+
+    key = Fernet.generate_key()
+    monkeypatch.setenv('OAKGATE_CUSTODY_KEY', key.decode())
+    monkeypatch.setenv('OAKGATE_DATA_DIR', str(tmp_path))
+    monkeypatch.delenv('OAKGATE_DATABASE_URL', raising=False)
+    monkeypatch.delenv('OAKGATE_WALLET_RESOLUTION', raising=False)
+    store = configured_service().store
+    assert not store.explicit_bindings
+    seed(store)
+    monkeypatch.setenv('OAKGATE_WALLET_RESOLUTION', 'typo')
+    with pytest.raises(ValueError, match='OAKGATE_WALLET_RESOLUTION'):
+        configured_service()
+    monkeypatch.setenv('OAKGATE_WALLET_RESOLUTION', 'explicit')
+    with pytest.raises(StorageError, match='0002'):
+        configured_service()
+    runner.upgrade(store.path, tmp_path / 'backup', bindings=True)
+    before = snapshot(store)
+    for _ in range(2):
+        restarted = configured_service().store
+        assert restarted.explicit_bindings
+        assert resolve_wallet_owner(restarted.principal(dict(USER, owner=OTHER))) == ACTIVE
+        assert snapshot(restarted) == before
+    with closing(restarted.connect()) as db, db:
+        db.execute('DELETE FROM wallet_bindings WHERE owner=?', (PENDING,))
+    with pytest.raises(SchemaValidationError):
+        configured_service()
+    assert bindings(restarted) == {ACTIVE: ACTIVE}
+
+
+@pytest.mark.parametrize('fault', ['missing', 'unequal', 'unavailable'])
+def test_explicit_resolution_denies_drift_without_replacing_wallet(tmp_path, monkeypatch, fault):
+    import asyncio
+    from unittest.mock import AsyncMock
+    from test_wallets import setup, login, form
+
+    async def run():
+        client, sessions, service, backend = setup(tmp_path)
+        key = Fernet.generate_key()
+        store = CustodyStore(tmp_path, key)
+        async with client:
+            owner = await login(client, sessions, sub='alice', issuer=USER['iss'])
+            store.insert(owner, {'npub': 'existing', 'relay': service.default_relay}, 'active')
+            runner.upgrade(store.path, tmp_path / 'backup', bindings=True)
+            service.store = CustodyStore(tmp_path, key, explicit_bindings=True)
+            assert '1,234' in (await client.get('/account')).text
+            before = snapshot(service.store)
+            with closing(service.store.connect()) as db, db:
+                if fault == 'missing':
+                    db.execute('DELETE FROM wallet_bindings')
+                elif fault == 'unequal':
+                    db.execute('PRAGMA ignore_check_constraints=ON')
+                    db.execute('UPDATE wallet_bindings SET account_key=?', (OTHER,))
+                else:
+                    db.execute('ALTER TABLE wallet_bindings RENAME TO unavailable')
+            page = await client.get('/account')
+            assert page.status_code == 503 and owner not in page.text
+            assert '1,234' not in page.text and 'Connect my Acorn' not in page.text
+            assert (await client.post('/account/acorn/create', data=form())).status_code == 503
+            assert (await client.post('/account/send', data=form())).status_code == 503
+            assert (await client.get('/account/recovery')).status_code == 503
+            if fault == 'unequal':
+                await login(client, sessions, sub='carol', issuer=USER['iss'])
+                assert (await client.get('/account')).status_code == 503
+            assert snapshot(service.store) == before and backend.created == 0
+            assert (await client.get('/api/me')).status_code == 200
+            monkeypatch.setattr(client._transport.app.state.provider, 'metadata',
+                                AsyncMock(side_effect=ValueError()))
+            assert (await client.post('/auth/logout', data=form())).status_code == 200
+            assert (await client.get('/api/me')).status_code == 401
+
+    asyncio.run(run())
+
+
+def test_request_uses_resolved_owner_without_persisting_it(tmp_path, monkeypatch):
+    import asyncio
+    from test_wallets import setup, login
+
+    async def run():
+        client, sessions, service, _ = setup(tmp_path)
+        key = Fernet.generate_key()
+        store = CustodyStore(tmp_path, key)
+        store.insert(ACTIVE, {'npub': 'fixture', 'relay': service.default_relay}, 'active')
+        runner.upgrade(store.path, tmp_path / 'backup', bindings=True)
+        service.store = CustodyStore(tmp_path, key, explicit_bindings=True)
+        async with client:
+            await login(client, sessions, sub='carol', issuer=USER['iss'])
+            # Simulate only the future lookup result. Production rejects unequal rows.
+            with monkeypatch.context() as patch:
+                patch.setattr('app.custody.binding_owner', lambda db, account: ACTIVE)
+                assert '1,234' in (await client.get('/account')).text
+            assert ACTIVE not in (await client.get('/api/me')).text
+            assert 'Connect my Acorn' in (await client.get('/account')).text
+            assert bindings(service.store) == {ACTIVE: ACTIVE}
+
+    asyncio.run(run())

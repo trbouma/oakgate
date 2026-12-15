@@ -1,11 +1,13 @@
+import logging
 import secrets
 import time
 from urllib.parse import urlencode
 
 import httpx
 from authlib.common.errors import AuthlibBaseError
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.sessions import record_key
 
@@ -40,7 +42,19 @@ def error_page(request, message, status=400, *, return_url=None, return_label=No
         request=request, name="message.html", context=context, status_code=status)
 
 
-async def current_session(request):
+async def wallet_principal(request, user):
+    from app.database import DATABASE_ERRORS
+    service = request.app.state.wallets
+    if not service or not getattr(service.store, 'explicit_bindings', False):
+        return user
+    try:
+        return await run_in_threadpool(service.store.principal, user)
+    except DATABASE_ERRORS:
+        logging.getLogger('uvicorn.error.oakgate.bindings').warning('wallet_resolution explicit unavailable')
+        raise HTTPException(503, 'Wallet access is temporarily unavailable.') from None
+
+
+async def current_session(request, *, wallet=True):
     request.state.authenticated_session = None
     value = request.cookies.get(cookie_name(request, "session"))
     if not value:
@@ -48,7 +62,10 @@ async def current_session(request):
     session = await request.app.state.store.get(record_key("session", value))
     if session and session["expires_at"] > time.time():
         service = request.app.state.wallets
-        if service and not getattr(request.state, 'binding_observed', False):
+        if service and getattr(service.store, 'explicit_bindings', False):
+            if wallet:
+                session = dict(session, user=await wallet_principal(request, session['user']))
+        elif service and not getattr(request.state, 'binding_observed', False):
             request.state.binding_observed = True
             await request.app.state.binding_comparison.observe(service.store, session['user'])
         if not hasattr(request.state, 'language'):
@@ -163,7 +180,7 @@ async def account(request: Request):
 
 @router.get("/api/me", tags=["Account"])
 async def me(request: Request):
-    session = await current_session(request)
+    session = await current_session(request, wallet=False)
     if not session:
         return JSONResponse({"detail": "Sign-in required"}, status_code=401)
     return session["user"]
@@ -171,7 +188,7 @@ async def me(request: Request):
 
 @router.post("/auth/logout", include_in_schema=False)
 async def logout(request: Request):
-    session = await current_session(request)
+    session = await current_session(request, wallet=False)
     if not session:
         response = RedirectResponse("/", status_code=303)
         clear_cookie(request, response, "session")

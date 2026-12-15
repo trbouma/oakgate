@@ -5,7 +5,7 @@ import time
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
-from app.auth import begin_login, cookie_name, current_session, error_page
+from app.auth import wallet_principal, begin_login, cookie_name, current_session, error_page
 from app.custody import matches_wallet_context, resolve_wallet_owner, wallet_context
 from app.sessions import record_key
 from app.wallet_routes import checked_form
@@ -28,7 +28,7 @@ async def finish_reauthentication(request, transaction, claims):
     authenticated = claims.get('auth_time')
     if (not session or transaction.get('session_binding') != session_binding(request)
             or not matches_wallet_context(session['user'], transaction)
-            or not matches_wallet_context(claims, transaction)
+            or not matches_wallet_context(await wallet_principal(request, claims), transaction)
             or type(authenticated) not in (int, float) or not math.isfinite(authenticated)
             or authenticated < transaction['started_at'] - 30
             or not now - REVEAL_TTL <= authenticated <= now + 30):

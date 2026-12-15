@@ -15,18 +15,23 @@ from app.wallets import WalletService
 from test_auth import setup, begin, signing_key
 
 
-async def connected(tmp_path, signing_key, legacy=False):
+async def connected(tmp_path, signing_key, legacy=False, *, explicit=False):
     client, identity, store, provider = setup(signing_key)
     state = await begin(client, identity)
     await client.get('/auth/callback', params={'state': state, 'code': 'initial'})
     sid = client.cookies.get('__Host-oakgate_session')
     session = await store.get(record_key('session', sid))
-    custody = CustodyStore(tmp_path, Fernet.generate_key())
+    key = Fernet.generate_key()
+    custody = CustodyStore(tmp_path, key)
     wallets = WalletService(custody)
     material = Acorn.generate_recovery_material()
     if legacy: material = Acorn.recover_material(material['phrase'], legacy=True)
     material['relay'] = wallets.default_relay
     custody.insert(identity_key(session['user']), material, 'active')
+    if explicit:
+        from app import db_migrations
+        db_migrations.upgrade(custody.path, tmp_path / 'backup', bindings=True)
+        wallets.store = CustodyStore(tmp_path, key, explicit_bindings=True)
     client._transport.app.state.wallets = wallets
     return client, identity, store, session, material, wallets
 
@@ -45,9 +50,10 @@ def form(session):
 
 
 @pytest.mark.parametrize('legacy', [False, True])
-def test_one_time_reveal_and_verified_recovery(tmp_path, signing_key, legacy):
+@pytest.mark.parametrize('explicit', [False, True])
+def test_one_time_reveal_and_verified_recovery(tmp_path, signing_key, legacy, explicit):
     async def run():
-        client, identity, store, session, material, wallets = await connected(tmp_path, signing_key, legacy)
+        client, identity, store, session, material, wallets = await connected(tmp_path, signing_key, legacy, explicit=explicit)
         async with aclosing(client):
             assert material['phrase'] not in (await client.get('/account/recovery')).text
             assert (await client.post('/account/recovery/reveal', data=form(session))).status_code == 403

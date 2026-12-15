@@ -2,10 +2,12 @@
 from app.localization import N_
 from app.currency_rates import CURRENCY_METADATA
 import hashlib
+import logging
 import re
 import json
 import secrets
 from app.database import Database, INTEGRITY_ERRORS, StorageError
+from app.migrations.wallet_bindings import check_coverage
 import time
 from contextlib import closing
 
@@ -30,13 +32,37 @@ def identity_key(user):
     return hashlib.sha256(json.dumps([user['iss'], user['sub']], separators=(',', ':')).encode()).hexdigest()
 
 
-def resolve_wallet_owner(user):
-    """Return the storage key for a trusted identity, including before setup.
+class _WalletPrincipal(dict):
+    """Request-only copy. The resolved owner is never a claim or session field."""
+    __slots__ = ('wallet_owner',)
 
-    Existing wallets use the account key directly. This lookup neither creates
-    a wallet nor establishes that it is active. Callers still check that.
-    """
+    def __init__(self, user, owner):
+        super().__init__(user)
+        self.wallet_owner = owner
+
+
+def resolve_wallet_owner(user):
+    """Read the server resolution or use the original Phase 1 identity."""
+    if isinstance(user, _WalletPrincipal):
+        return user.wallet_owner
     return identity_key(user)
+
+
+def binding_owner(db, account):
+    """Read both directions in one snapshot. Revision 0002 allows only A -> A."""
+    row = db.execute("""SELECT
+        (SELECT owner FROM wallet_bindings WHERE account_key=?) AS bound_owner,
+        (SELECT account_key FROM wallet_bindings WHERE owner=?) AS bound_account,
+        (SELECT status FROM wallets WHERE owner=?) AS wallet_status""",
+        (account, account, account)).fetchone()
+    owner = row['bound_owner']
+    if owner is None and row['bound_account'] is None and row['wallet_status'] is None:
+        # Reserved setup key only. Creation still inserts both rows atomically.
+        return account
+    if (owner != account or row['bound_account'] != account
+            or row['wallet_status'] not in ('active', 'pending')):
+        raise StorageError('Wallet binding unavailable')
+    return owner
 
 
 def wallet_context(user):
@@ -52,12 +78,35 @@ def matches_wallet_context(user, context):
 
 
 class CustodyStore:
-    def __init__(self, directory, encryption_key, *, database_url=None):
+    def __init__(self, directory, encryption_key, *, database_url=None, explicit_bindings=False):
         self.cipher = Fernet(encryption_key)
         self.database = Database(directory, database_url)
         self.path = self.database.path
+        self.explicit_bindings = explicit_bindings
+        if explicit_bindings:
+            try:
+                if not self.database.has_bindings:
+                    raise StorageError('Explicit resolution requires revision 0002')
+                with closing(self.connect()) as db:
+                    check_coverage(db.execute)
+            except Exception:
+                self.database.close()
+                raise
+            logging.getLogger('uvicorn.error.oakgate.bindings').info('wallet_resolution explicit ready')
         with closing(self.connect()) as db, db:
             db.execute("INSERT INTO lightning_handles(normalized_handle,owner) SELECT p.normalized_handle,p.owner FROM user_preferences p JOIN wallets w ON p.owner=w.owner WHERE w.status='active' ON CONFLICT DO NOTHING")
+
+    def principal(self, user, *, db=None):
+        """Always start from issuer and subject, including for card rechecks."""
+        if not self.explicit_bindings:
+            return user
+        account = identity_key(user)
+        if db is None:
+            with closing(self.connect()) as connection:
+                owner = binding_owner(connection, account)
+        else:
+            owner = binding_owner(db, account)
+        return _WalletPrincipal(user, owner)
 
     def preference(self, owner):
         with closing(self.connect()) as db:

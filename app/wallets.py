@@ -619,9 +619,13 @@ def configured_service():
     key = os.getenv('OAKGATE_CUSTODY_KEY', '').strip()
     if not key or key.startswith('<'):
         return None
+    mode = os.getenv('OAKGATE_WALLET_RESOLUTION', 'compare').strip()
+    if mode not in ('compare', 'explicit'):
+        raise ValueError('Invalid OAKGATE_WALLET_RESOLUTION')
     return WalletService(
         CustodyStore(os.getenv('OAKGATE_DATA_DIR', '.oakgate'), key,
-                    database_url=os.getenv('OAKGATE_DATABASE_URL') or None),
+                    database_url=os.getenv('OAKGATE_DATABASE_URL') or None,
+                    explicit_bindings=mode == 'explicit'),
         backend=AcornBackend(os.getenv('OAKGATE_BOOTSTRAP_MINT', DEFAULT_MINT)),
         default_relay=os.getenv('OAKGATE_BOOTSTRAP_RELAY', DEFAULT_RELAY),
         allowed_relays=[r.strip() for r in os.getenv('OAKGATE_ALLOWED_RELAYS', os.getenv('OAKGATE_BOOTSTRAP_RELAY', DEFAULT_RELAY)).split(',') if r.strip()],

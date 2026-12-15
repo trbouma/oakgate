@@ -146,12 +146,14 @@ class CardStore:
             raise POSDenied
         if enroll:
             from app.custody import resolve_wallet_owner
-            if (not isinstance(login_identity, dict) or not all(isinstance(login_identity.get(k), str) and login_identity[k] for k in ('iss','sub'))
-                    or resolve_wallet_owner(login_identity) != owner):
+            if not isinstance(login_identity, dict) or not all(
+                    isinstance(login_identity.get(k), str) and login_identity[k] for k in ('iss', 'sub')):
                 raise POSDenied
         ident, secret = pairing_code(code)
         with closing(self.custody.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if enroll and resolve_wallet_owner(self.custody.principal(login_identity, db=db)) != owner:
+                raise POSDenied
             row = db.execute('SELECT * FROM nfc_pairings WHERE id=?', (ident,)).fetchone()
             if not row or not secrets.compare_digest(row['verifier'], digest(secret)):
                 raise POSDenied

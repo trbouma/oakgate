@@ -17,7 +17,7 @@ from dataclasses import replace
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from app.auth import begin_login, current_session
+from app.auth import wallet_principal, begin_login, current_session
 from app.custody import matches_wallet_context, resolve_wallet_owner, wallet_context
 from app.nfc_routes import card_store
 from app.oidc import KeycloakProvider
@@ -67,7 +67,8 @@ def enrolled(db, store, card_id, issuer):
     POSStore._wallet(db, row['owner'], row['wallet_id'])
     identity = json.loads(store.custody.cipher.decrypt(row['identity']))
     user = identity['material']
-    if (identity['owner'] != row['owner'] or resolve_wallet_owner(user) != row['owner']
+    if (identity['owner'] != row['owner']
+            or resolve_wallet_owner(store.custody.principal(user, db=db)) != row['owner']
             or user['iss'] != issuer):
         raise LoginDenied('identity_binding')
     return row, user
@@ -209,7 +210,7 @@ async def finish_activation(request, transaction, claims):
     auth_time = claims.get('auth_time')
     if (not enabled() or not session or session_binding(request) != transaction['session_binding']
             or not matches_wallet_context(session['user'], transaction)
-            or not matches_wallet_context(claims, transaction)
+            or not matches_wallet_context(await wallet_principal(request, claims), transaction)
             or type(auth_time) not in (int, float) or not math.isfinite(auth_time)
             or not max(transaction['started_at']-30, time.time()-120) <= auth_time <= time.time()+30):
         raise ValueError('Fresh same-account authentication required')

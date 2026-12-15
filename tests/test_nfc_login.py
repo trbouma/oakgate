@@ -133,10 +133,11 @@ from urllib.parse import parse_qs
 
 @pytest.mark.parametrize('require_pin', [True, False])
 @pytest.mark.parametrize('failure', [None, 'stale', 'other-account', 'missing', 'session'])
-def test_enrollment_requires_fresh_normal_oidc(tmp_path, signing_key, monkeypatch, failure, require_pin):
+@pytest.mark.parametrize('explicit', [False, True])
+def test_enrollment_requires_fresh_normal_oidc(tmp_path, signing_key, monkeypatch, failure, require_pin, explicit):
     monkeypatch.setenv('OAKGATE_NFC_LOGIN_ENABLED','true')
     async def run():
-        c, identity, sessions, session, material, wallets = await connected(tmp_path, signing_key)
+        c, identity, sessions, session, material, wallets = await connected(tmp_path, signing_key, explicit=explicit)
         async with aclosing(c):
             owner = identity_key(session['user'])
             ServiceIdentity(wallets.store, '11'*32)
@@ -170,6 +171,12 @@ def test_enrollment_requires_fresh_normal_oidc(tmp_path, signing_key, monkeypatc
             assert store.listing(owner)[0]['login_request'] == ('requested' if failure else 'active')
             assert store.listing(owner)[0]['require_pin'] == (1 if failure else int(require_pin))
             assert (await c.get('/auth/callback',params=args)).status_code==400
+            if explicit and not failure:
+                from app.database import StorageError
+                with closing(wallets.store.connect()) as db, db:
+                    db.execute('DELETE FROM wallet_bindings WHERE owner=?', (owner,))
+                with pytest.raises(StorageError):
+                    verify_card(store, card['payload'], '', secrets.token_hex(32), session['user']['iss'])
     asyncio.run(run())
 
 
