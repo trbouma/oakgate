@@ -269,3 +269,20 @@ for table in metadata.tables.values():
         column.nullable = False
         if table.name != 'pos_audit':
             column.autoincrement = False
+
+
+# Keep the metadata imported by revision 0001 immutable. Copy its tables
+# before appending the child so exact-copy imports always insert wallets first.
+def binding_metadata():
+    from sqlalchemy import ForeignKey
+    schema = MetaData()
+    for table in metadata.tables.values():
+        table.to_metadata(schema)
+    Table('wallet_bindings', schema,
+          Column('account_key', Text, primary_key=True),
+          Column('owner', Text, ForeignKey('wallets.owner'), nullable=False, unique=True),
+          CheckConstraint('account_key = owner'))
+    return schema
+
+
+with_bindings = binding_metadata()

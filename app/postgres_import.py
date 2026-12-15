@@ -16,9 +16,11 @@ from sqlalchemy import BigInteger, Double, LargeBinary, Text, select, text
 
 from app.database import WRITE_LOCK, cutover_marker, postgres_engine
 from app.db_migrations import backup_database, open_existing
-from app.migrations.baseline import REVISION as SQLITE_REVISION, validate
+from app.migrations import wallet_bindings
+from app.migrations.baseline import REVISION as SQLITE_REVISION
+from app.migrations.sqlite_schema import validate, version
 from app.postgres_migrations import REVISION, verify as verify_schema
-from app.postgres_schema import metadata
+from app.postgres_schema import metadata, with_bindings
 
 
 class ImportRefused(ValueError):
@@ -28,9 +30,13 @@ class ImportRefused(ValueError):
 def validate_source(db):
     if validate(db):
         raise ImportRefused('Source schema is incomplete; adopt the SQLite baseline first.')
-    versioned = db.execute("SELECT 1 FROM sqlite_master WHERE name='alembic_version'").fetchone()
-    if not versioned or list(db.execute('SELECT version_num FROM alembic_version')) != [(SQLITE_REVISION,)]:
+    revision = version(db)
+    if revision == wallet_bindings.REVISION:
+        wallet_bindings.check_coverage(db.execute)
+        return with_bindings
+    if revision != SQLITE_REVISION:
         raise ImportRefused('Source must have the adopted SQLite baseline.')
+    return metadata
 
 
 def checked_row(table, values):
@@ -91,14 +97,14 @@ def fingerprint(records):
     return len(hashes), hashlib.sha256(b''.join(hashes)).hexdigest()
 
 
-def source_fingerprints(db):
+def source_fingerprints(db, schema):
     return {table.name: fingerprint(row for batch in rows(db, table) for row in batch)
-            for table in metadata.tables.values()}
+            for table in schema.tables.values()}
 
 
-def compare(db, target):
+def compare(db, target, schema):
     report = {}
-    for table in metadata.tables.values():
+    for table in schema.tables.values():
         expected = fingerprint(row for batch in rows(db, table) for row in batch)
         with target.execute(select(table).execution_options(stream_results=True)) as cursor:
             actual = fingerprint(checked_row(table, tuple(row)) for row in cursor)
@@ -108,12 +114,16 @@ def compare(db, target):
     return report
 
 
-def lock_target(target):
+def lock_target(target, schema):
     target.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': WRITE_LOCK})
-    verify_schema(target)
+    revision = verify_schema(target)
+    expected = wallet_bindings.REVISION if schema is with_bindings else REVISION
+    if revision != expected:
+        raise ImportRefused('Source and target must have matching wallet binding revisions.')
     # Also exclude direct SQL writers that do not use the application's lock.
-    names = ','.join('public."' + name + '"' for name in sorted(metadata.tables))
+    names = ','.join('public."' + name + '"' for name in sorted(schema.tables))
     target.execute(text('LOCK TABLE ' + names + ' IN SHARE ROW EXCLUSIVE MODE'))
+    return revision
 
 
 def fence(path, backup):
@@ -147,23 +157,23 @@ def import_database(path, backup, url, *, writers_stopped=False):
     try:
         with closing(open_existing(path, 'rw')) as source:
             source.execute('BEGIN IMMEDIATE')
-            validate_source(source)
-            expected = source_fingerprints(source)  # Validate types before making a fence.
+            schema = validate_source(source)
+            expected = source_fingerprints(source, schema)  # Validate types before making a fence.
             with engine.begin() as target:
-                lock_target(target)
-                if any(target.execute(select(table).limit(1)).first() is not None for table in metadata.tables.values()):
+                revision = lock_target(target, schema)
+                if any(target.execute(select(table).limit(1)).first() is not None for table in schema.tables.values()):
                     raise ImportRefused('PostgreSQL target contains application rows; refusing to overwrite.')
                 saved = backup_database(path, backup)
                 with closing(open_existing(saved)) as copy:
                     copy.execute('BEGIN')
                     validate_source(copy)
-                    if source_fingerprints(copy) != expected:
+                    if source_fingerprints(copy, schema) != expected:
                         raise ImportRefused('Backup does not exactly match the locked source.')
                 marker = fence(path, saved)
-                for table in metadata.tables.values():
+                for table in schema.tables.values():
                     for batch in rows(source, table):
                         target.execute(table.insert(), batch)
-                report = compare(source, target)
+                report = compare(source, target, schema)
                 maximum = target.execute(text('SELECT max(id) FROM pos_audit')).scalar_one()
                 next_id = max(1, (maximum or 0) + 1)
                 if next_id >= 2**63:
@@ -173,7 +183,7 @@ def import_database(path, backup, url, *, writers_stopped=False):
                 if sequence_next(target) != next_id:
                     raise ImportRefused('Audit sequence verification failed.')
             # The enclosing transaction has committed before success is returned.
-            return {'status': 'imported', 'revision': REVISION, 'backup': saved,
+            return {'status': 'imported', 'revision': revision, 'backup': saved,
                     'sqlite_fence': str(marker), 'tables': report,
                     'next_step': 'Run verify while writers remain stopped; do not restart SQLite.'}
     finally:
@@ -187,14 +197,14 @@ def verify_database(path, url, *, writers_stopped=False):
     try:
         with closing(open_existing(path, 'rw')) as source:
             source.execute('BEGIN IMMEDIATE')
-            validate_source(source)
+            schema = validate_source(source)
             with engine.begin() as target:
-                lock_target(target)
-                report = compare(source, target)
+                revision = lock_target(target, schema)
+                report = compare(source, target, schema)
                 maximum = target.execute(text('SELECT max(id) FROM pos_audit')).scalar_one()
                 if sequence_next(target) <= (maximum or 0):
                     raise ImportRefused('Audit sequence is behind imported rows.')
-            return {'status': 'verified', 'revision': REVISION, 'tables': report}
+            return {'status': 'verified', 'revision': revision, 'tables': report}
     finally:
         engine.dispose()
 

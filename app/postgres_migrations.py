@@ -1,4 +1,4 @@
-"""Initialize/check an empty PostgreSQL target, without importing live data."""
+"""Check PostgreSQL, initialize an empty target or explicitly add wallet bindings."""
 import argparse
 import os
 from pathlib import Path
@@ -10,7 +10,8 @@ from sqlalchemy import inspect, text
 
 from app.database import postgres_engine, WRITE_LOCK
 from app.db_diagnostics import SchemaValidationError, diagnostic
-from app.postgres_schema import metadata
+from app.postgres_schema import metadata, with_bindings
+from app.migrations import wallet_bindings
 
 REVISION = '0001_postgres_schema'
 
@@ -26,11 +27,19 @@ def verify(connection, *, runtime=False):
         raise SchemaValidationError('PostgreSQL must use UTF8 encoding')
     if inspector.get_view_names(schema='public') or connection.execute(text("SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal)")).scalar_one():
         raise SchemaValidationError('Unexpected PostgreSQL views or triggers')
-    if set(inspector.get_table_names(schema='public')) != set(metadata.tables) | {'alembic_version'}:
-        raise SchemaValidationError('Missing or unexpected PostgreSQL tables')
-    if connection.execute(text('SELECT version_num FROM alembic_version')).scalars().all() != [REVISION]:
+    tables = set(inspector.get_table_names(schema='public'))
+    if 'alembic_version' not in tables:
+        raise SchemaValidationError('Missing PostgreSQL revision')
+    revisions = connection.execute(text('SELECT version_num FROM alembic_version')).scalars().all()
+    if revisions == [REVISION]:
+        schema = metadata
+    elif revisions == [wallet_bindings.REVISION]:
+        schema = with_bindings
+    else:
         raise SchemaValidationError('PostgreSQL revision mismatch')
-    for table in metadata.tables.values():
+    if tables != set(schema.tables) | {'alembic_version'}:
+        raise SchemaValidationError('Missing or unexpected PostgreSQL tables')
+    for table in schema.tables.values():
         columns = inspector.get_columns(table.name, schema='public')
         if [c['name'] for c in columns] != list(table.columns.keys()):
             raise SchemaValidationError('PostgreSQL column mismatch: ' + table.name)
@@ -61,6 +70,15 @@ def verify(connection, *, runtime=False):
             if (actual['column_names'] != [c.name for c in index.columns] or actual['unique'] != index.unique
                     or normalized(actual.get('dialect_options', {}).get('postgresql_where')) != normalized(index.dialect_options['postgresql']['where'])):
                 raise SchemaValidationError('PostgreSQL index definition mismatch: ' + index.name)
+    if schema is with_bindings:
+        keys = inspector.get_foreign_keys('wallet_bindings', schema='public')
+        if (len(keys) != 1 or keys[0]['constrained_columns'] != ['owner']
+                or keys[0]['referred_schema'] not in (None, 'public')
+                or keys[0]['referred_table'] != 'wallets'
+                or keys[0]['referred_columns'] != ['owner'] or keys[0]['options']):
+            raise SchemaValidationError('Incorrect wallet binding reference')
+        if runtime:
+            verify_binding_grants(connection, connection.exec_driver_sql('SELECT current_user').scalar_one())
     if runtime:
         unsafe = connection.execute(text("SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR has_schema_privilege(current_user,'public','CREATE') FROM pg_roles WHERE rolname=current_user")).scalar_one()
         unsafe = unsafe or connection.execute(text("SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','S') AND pg_has_role(current_user,c.relowner,'USAGE'))")).scalar_one()
@@ -73,6 +91,46 @@ def verify(connection, *, runtime=False):
                 raise SchemaValidationError('Runtime table grants missing')
         if not connection.execute(text("SELECT has_sequence_privilege(current_user,'public.pos_audit_id_seq','USAGE')")).scalar_one():
             raise SchemaValidationError('Runtime sequence grant missing')
+
+    return revisions[0]
+
+
+def verify_binding_grants(connection, role):
+    for privilege in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
+        granted = connection.execute(text(
+            "SELECT has_table_privilege(:role,'public.wallet_bindings',:privilege)"
+        ), {'role': role, 'privilege': privilege}).scalar_one()
+        if granted != (privilege in ('SELECT', 'INSERT')):
+            raise SchemaValidationError('Unexpected wallet binding privileges')
+
+
+def upgrade_bindings(url, runtime_role):
+    """Offline, transactional 0001 → 0002. Existing wallet rows stay untouched."""
+    if not re.fullmatch('[a-z_][a-z0-9_]{0,62}', runtime_role or ''):
+        raise SchemaValidationError('Specify the existing runtime role')
+    engine = postgres_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': WRITE_LOCK})
+            connection.exec_driver_sql('LOCK TABLE public.wallets, public.alembic_version IN SHARE ROW EXCLUSIVE MODE')
+            if verify(connection) != REVISION:
+                raise SchemaValidationError('Expected revision 0001. Use check for an upgraded database.')
+            if not connection.execute(text(
+                "SELECT has_table_privilege(:role,'public.wallets','INSERT')"
+            ), {'role': runtime_role}).scalar_one():
+                raise SchemaValidationError('Expected an existing wallet writer role')
+            cfg = Config()
+            cfg.set_main_option('script_location', str(Path(__file__).parent / 'pg_migrations'))
+            cfg.attributes.update(connection=connection, verified_binding_upgrade=True)
+            command.upgrade(cfg, wallet_bindings.REVISION)
+            role = connection.dialect.identifier_preparer.quote_identifier(runtime_role)
+            connection.exec_driver_sql('GRANT SELECT, INSERT ON public.wallet_bindings TO ' + role)
+            if verify(connection) != wallet_bindings.REVISION:
+                raise SchemaValidationError('Binding upgrade incomplete')
+            verify_binding_grants(connection, runtime_role)
+            return wallet_bindings.check_coverage(connection.exec_driver_sql)
+    finally:
+        engine.dispose()
 
 
 def initialize(url):
@@ -93,12 +151,25 @@ def initialize(url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['init', 'check', 'check-runtime'])
+    parser.add_argument('action', choices=['init', 'check', 'check-runtime', 'check-bindings', 'upgrade-bindings'])
+    parser.add_argument('--runtime-role')
+    parser.add_argument('--writers-stopped', action='store_true')
+    parser.add_argument('--backup-verified', action='store_true')
+    parser.add_argument('--legacy-owners-confirmed', action='store_true')
     args = parser.parse_args()
+    if args.action == 'upgrade-bindings' and not (args.runtime_role and args.writers_stopped
+            and args.backup_verified and args.legacy_owners_confirmed):
+        parser.error('Confirm stopped writers, verified backup, legacy owners and the runtime role')
     # No URL command argument, so credentials aren't placed in shell history/process args.
     url = os.getenv('OAKGATE_DATABASE_URL' if args.action == 'check-runtime' else 'OAKGATE_MIGRATION_DATABASE_URL', '')
     phase = 'configuration'
     try:
+        revision = REVISION
+        if args.action == 'upgrade-bindings':
+            phase = 'binding_upgrade'
+            count = upgrade_bindings(url, args.runtime_role)
+            print(f'Wallet bindings installed: {count}. Run check-runtime before restarting.')
+            return
         if args.action == 'init':
             phase = 'initialization'
             initialize(url)
@@ -107,13 +178,21 @@ def main():
             try:
                 phase = 'connection'
                 with engine.connect() as connection:
+                    connection.exec_driver_sql('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
                     phase = 'schema_and_permissions'
-                    verify(connection, runtime=args.action == 'check-runtime')
+                    revision = verify(connection, runtime=args.action == 'check-runtime')
+                    if args.action == 'check-bindings':
+                        counts = wallet_bindings.validate_owners(
+                            connection.exec_driver_sql('SELECT owner,status FROM wallets'))
+                        print('Wallet counts:', counts)
+                    if revision == wallet_bindings.REVISION:
+                        count = wallet_bindings.check_coverage(connection.exec_driver_sql)
+                        print(f'Wallet bindings verified: {count}')
             finally:
                 engine.dispose()
     except Exception as error:
         parser.exit(1, 'PostgreSQL schema operation refused: ' + diagnostic(error, phase) + '\nNo automatic retry.\n')
-    print('PostgreSQL schema verified: ' + REVISION + '. No application rows changed.')
+    print('PostgreSQL schema verified: ' + revision + '. No application rows changed.')
 
 if __name__ == '__main__':
     main()

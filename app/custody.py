@@ -5,7 +5,7 @@ import hashlib
 import re
 import json
 import secrets
-from app.database import Database, INTEGRITY_ERRORS
+from app.database import Database, INTEGRITY_ERRORS, StorageError
 import time
 from contextlib import closing
 
@@ -179,6 +179,12 @@ class CustodyStore:
             with closing(self.connect()) as db, db:
                 db.execute('INSERT INTO wallets(owner,wallet_id,encrypted,status) VALUES(?,?,?,?)',
                            (owner, wallet_id, self.seal(owner, material), status))
+                if self.database.has_bindings:
+                    # Phase 2 mirrors the legacy key in the same transaction.
+                    try:
+                        db.execute('INSERT INTO wallet_bindings(account_key,owner) VALUES(?,?)', (owner, owner))
+                    except INTEGRITY_ERRORS as exc:
+                        raise StorageError('Wallet binding could not be created') from exc
                 if status == 'active':
                     db.execute('INSERT INTO lightning_handles(normalized_handle,owner) SELECT normalized_handle,owner FROM user_preferences WHERE owner=? ON CONFLICT DO NOTHING', (owner,))
         except INTEGRITY_ERRORS:

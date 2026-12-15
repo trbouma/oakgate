@@ -23,8 +23,12 @@ def objects(db):
 
 
 def validate(db, *, require_wallets=True):
+    return validate_schema(db, OBJECTS, REVISION, require_wallets=require_wallets)
+
+
+def validate_schema(db, inventory, revision, *, require_wallets=True):
     actual = objects(db)
-    expected = {item['name']: item for item in OBJECTS}
+    expected = {item['name']: item for item in inventory}
     if require_wallets and 'wallets' not in actual:
         raise SchemaMismatch('Not an initialized OakGate database: wallets table missing')
     if list(db.execute('PRAGMA integrity_check')) != [('ok',)]:
@@ -37,7 +41,7 @@ def validate(db, *, require_wallets=True):
         if columns != [(0, 'version_num', 'VARCHAR(32)', 1, None, 1)]:
             raise SchemaMismatch('Unexpected Alembic version table')
         revisions = list(db.execute('SELECT version_num FROM alembic_version'))
-        if revisions not in ([], [(REVISION,)]):
+        if revisions not in ([], [(revision,)]):
             raise SchemaMismatch('Unknown or multiple Alembic revisions; use matching migration code')
     unknown = sorted(set(actual) - set(expected))
     if unknown:
@@ -46,7 +50,7 @@ def validate(db, *, require_wallets=True):
         ref = expected[name]
         if item['type'] != ref['type'] or item['table'] != ref['table'] or tokens(item['sql']) != tokens(ref['sql']):
             raise SchemaMismatch('Schema differs from baseline: ' + name)
-    missing = [item for item in OBJECTS if item['name'] not in actual]
+    missing = [item for item in inventory if item['name'] not in actual]
     if version and list(db.execute('SELECT version_num FROM alembic_version')) and missing:
         raise SchemaMismatch('Versioned database has missing schema objects')
     return missing

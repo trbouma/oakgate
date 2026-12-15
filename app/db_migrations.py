@@ -12,7 +12,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.migrations.baseline import REVISION, SchemaMismatch, validate
+from app.database import StorageError, refuse_sqlite_cutover
+from app.migrations import wallet_bindings
+from app.migrations.baseline import REVISION, SchemaMismatch
+from app.migrations.sqlite_schema import validate, version
 
 
 def open_existing(path, mode='ro'):
@@ -23,14 +26,18 @@ def open_existing(path, mode='ro'):
                            timeout=5, isolation_level=None)
 
 
-def check(path):
+def check(path, *, preflight=False):
     with closing(open_existing(path)) as db:
         db.execute('BEGIN')
         missing = validate(db)
-        versioned = db.execute("SELECT 1 FROM sqlite_master WHERE name='alembic_version'").fetchone()
-        revision = db.execute('SELECT version_num FROM alembic_version').fetchone() if versioned else None
-        return {'revision': revision[0] if revision else None,
-                'baseline': REVISION, 'missing_objects': [x['name'] for x in missing]}
+        revision = version(db)
+        result = {'revision': revision, 'baseline': REVISION,
+                  'missing_objects': [x['name'] for x in missing]}
+        if preflight:
+            result['wallets'] = wallet_bindings.validate_owners(db.execute('SELECT owner,status FROM wallets'))
+        if revision == wallet_bindings.REVISION:
+            result['bindings'] = wallet_bindings.check_coverage(db.execute)
+        return result
 
 
 def backup_database(path, backup):
@@ -45,24 +52,36 @@ def backup_database(path, backup):
     return str(backup)
 
 
-def upgrade(path, backup):
+def upgrade(path, backup, *, bindings=False):
+    refuse_sqlite_cutover(path)
     # BEGIN IMMEDIATE serializes the whole validation/backup/DDL/version operation.
     # All app/worker writers must also be stopped before maintenance.
     engine = create_engine('sqlite://', creator=lambda: open_existing(path, 'rw'), poolclass=NullPool)
     try:
         with engine.connect() as connection:
+            connection.exec_driver_sql('PRAGMA foreign_keys=ON')
             connection.exec_driver_sql('BEGIN IMMEDIATE')
             try:
-                validate(connection.connection.driver_connection)
+                db = connection.connection.driver_connection
+                validate(db)
+                target = wallet_bindings.REVISION if bindings else REVISION
+                if version(db) == wallet_bindings.REVISION:
+                    raise SchemaMismatch('Wallet bindings already installed. Use check.')
+                if bindings:
+                    wallet_bindings.validate_owners(db.execute('SELECT owner,status FROM wallets'))
                 saved = backup_database(path, backup)
                 config = Config()
                 config.set_main_option('script_location', str(Path(__file__).parent / 'migrations'))
-                config.attributes.update(connection=connection, oakgate_verified=True)
-                command.upgrade(config, REVISION)
-                if validate(connection.connection.driver_connection):
+                config.attributes.update(connection=connection, oakgate_verified=True,
+                                         verified_binding_upgrade=bindings)
+                command.upgrade(config, target)
+                if version(db) != target or validate(db):
                     raise SchemaMismatch('Incomplete baseline after upgrade')
+                result = {'revision': target, 'backup': saved}
+                if bindings:
+                    result['bindings'] = wallet_bindings.check_coverage(db.execute)
                 connection.commit()
-                return {'revision': REVISION, 'backup': saved}
+                return result
             except BaseException:
                 connection.rollback()
                 raise
@@ -73,19 +92,24 @@ def upgrade(path, backup):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
-    for name in ('check', 'upgrade'):
+    for name in ('check', 'check-bindings', 'upgrade', 'upgrade-bindings'):
         cmd = sub.add_parser(name)
         cmd.add_argument('--database', required=True, type=Path)
-        if name == 'upgrade':
+        if name == 'upgrade-bindings':
+            cmd.add_argument('--legacy-owners-confirmed', required=True, action='store_true')
+        if name.startswith('upgrade'):
             cmd.add_argument('--backup', required=True, type=Path)
             cmd.add_argument('--writers-stopped', required=True, action='store_true',
                              help='Confirm app and every other writer are stopped')
     args = parser.parse_args()
     try:
-        result = check(args.database) if args.action == 'check' else upgrade(args.database, args.backup)
+        if args.action.startswith('check'):
+            result = check(args.database, preflight=args.action == 'check-bindings')
+        else:
+            result = upgrade(args.database, args.backup, bindings=args.action == 'upgrade-bindings')
     except SQLAlchemyError:
         parser.exit(1, 'Migration failed; transaction rolled back. Keep the backup and investigate before retrying.\n')
-    except (ValueError, OSError, sqlite3.Error) as error:
+    except (ValueError, OSError, sqlite3.Error, StorageError) as error:
         parser.exit(1, f'Migration refused: {error}\n')
     print(json.dumps(result, indent=2))
 

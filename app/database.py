@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
+from app.migrations import sqlite_schema, wallet_bindings
 from app.migrations.baseline import OBJECTS
 from app.db_diagnostics import diagnostic
 
@@ -44,6 +45,11 @@ def initialize_sqlite(path):
     # Legacy SQLite bootstrap only. PostgreSQL never performs runtime DDL.
     with closing(sqlite3.connect(path, timeout=5)) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        if sqlite_schema.version(db) == wallet_bindings.REVISION:
+            sqlite_schema.validate(db)
+            return True
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='wallet_bindings'").fetchone():
+            raise StorageError('Unversioned wallet bindings. Stop and check the schema.')
         for item in OBJECTS:
             if item['type'] == 'table':
                 db.execute(item['sql'].replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ', 1))
@@ -87,7 +93,7 @@ class Database:
             try:
                 with self.engine.connect() as connection:
                     phase = 'schema_and_permissions'
-                    verify(connection, runtime=True)
+                    self.has_bindings = verify(connection, runtime=True) == wallet_bindings.REVISION
             except Exception as error:
                 self.engine.dispose()
                 raise StorageError('PostgreSQL schema or runtime role is not ready; ' + diagnostic(error, phase)) from None
@@ -98,7 +104,7 @@ class Database:
             self.path = directory / 'custody.sqlite3'
             fd = os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600)
             os.close(fd)
-            initialize_sqlite(self.path)
+            self.has_bindings = bool(initialize_sqlite(self.path))
 
     def connect(self):
         if self.engine is not None:
@@ -108,6 +114,8 @@ class Database:
                 raise StorageError('Database connection unavailable') from None
         refuse_sqlite_cutover(self.path)
         db = sqlite3.connect(self.path, timeout=5)
+        if self.has_bindings:
+            db.execute('PRAGMA foreign_keys=ON')
         db.row_factory = sqlite3.Row
         return db
 

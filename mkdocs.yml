@@ -65,6 +65,8 @@ nav:
       - Planning for OakGate: planning-for-oakgate.md
       - Web-first architecture and native capabilities: 050-web-first-native-capabilities.md
       - Bearer Acorns (proposal): 051-bearer-acorns.md
+      - Wallet ownership audit: 052-wallet-ownership-audit.md
+      - Wallet bindings (Phase 2): 053-wallet-binding-migration.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md
