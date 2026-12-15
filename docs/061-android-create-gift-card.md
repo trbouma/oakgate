@@ -16,12 +16,12 @@ funding and activation below are proposed. There is no public gift action today.
 
 ## What Alice sees
 
-### 1. Cards → Create Gift Card
+### 1. [Gifts](063-gifts.md) → Create Gift Card
 
 > **Give someone a wallet on a card**
 >
 > Use a blank NFC card. Anyone with the card or a copy can spend the gift
-> or claim the wallet first. Give only an amount you're comfortable losing.
+> or redeem it first. Give only an amount you're comfortable losing.
 > Your own cards and wallet stay separate.
 >
 > **Choose amounts** · **Cancel**
@@ -58,7 +58,10 @@ Check each total including fees before approval.
 ### 3. Review → Prepare gift
 
 Show the source wallet, what Bob receives, estimated fees, loss terms,
-draft deadline and any expiry on the issued card. Distinguish an unknown
+draft deadline and [unused-gift policy](062-gift-lifecycle.md).
+Offer 7, 30 or 90 days from activation or no return. Review any return
+fees and explain that a first successful purchase or committed redemption
+ends return eligibility for all assets. Distinguish an unknown
 fee from zero. Let Alice edit or leave without creating anything.
 
 > **Prepare a separate wallet for this gift?**
@@ -123,11 +126,12 @@ activation of the verified credential.
 >
 > This card has been funded with 100 sats and 10 Red credits. Give it
 > to Bob. He can tap at a participating online checkout to check the
-> balance or pay. He can also claim the wallet later. The first valid
+> balance or pay. He can redeem the remaining value. The first valid
 > claim wins, even if someone copied the card.
 >
 > **View receipt** · **Done**
 
+Show the exact acceptance deadline and time zone, or **No expiry**.
 Keep Alice's receipt with the original amounts, fees, date and support
 reference. It proves what she gave. It grants no access to Bob's current
 balance, purchases, identity or claim status. Explain that the provider
@@ -208,7 +212,8 @@ pending wallet outside ordinary inbox polling. Revision 0004 alone
 cannot perform this workflow. Review schema constraints, runtime grants
 and startup checks before supporting active unbound bearer wallets.
 Commit activation, closure and receipt together after all deliveries
-match. Leave the gift unbound until a successful claim.
+match. Keep the gift permanently unbound. Redemption moves
+the remaining value to the recipient's personal wallet.
 
 **Phase 5F — Checkout.** Allow only the gift's own available assets for
 balance inquiries and payments. Never draw on Alice's wallet. Preserve

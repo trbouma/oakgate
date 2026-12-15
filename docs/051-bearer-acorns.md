@@ -1,5 +1,11 @@
 # 051 — Bearer Acorns: Identity-Optional Wallet Issuance and Claiming
 
+> **Historical proposal · Updated direction, 15 December 2026.**
+> The same-wallet claim and rebinding sections below are superseded.
+> [Redemption](059-claim-a-gift-card.md) transfers remaining balances into
+> a new or existing personal Acorn. The gift stays unbound and is
+> [retired after settlement](062-gift-lifecycle.md).
+
 **14 December 2026 · Design proposal · No implementation or live issuance**
 
 A wallet holder gives someone a card funded with 10,000 sats and 50 units

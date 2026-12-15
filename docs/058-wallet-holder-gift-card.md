@@ -28,7 +28,7 @@ over an interrupted gift. It can accept the activated card at checkout.
 ## Alice gives Bob 10,000 sats
 
 Alice has 50,000 sats in OakGate. In the Android wallet she opens
-**Cards → Create a gift card**,
+**Gifts → Create Gift Card**,
 chooses **Cash**, and enters **10,000 sats**. Bob does not need to be present.
 Alice does not need his name, email address, phone number or wallet address.
 
@@ -93,11 +93,15 @@ The tag is copyable. Anyone with a working copy could spend or claim
 first, even while Bob holds the card. The provider can observe transactions.
 Explain these risks before Alice funds it and at handoff.
 
-Bob can [claim the same Acorn](059-claim-a-gift-card.md) with its remaining
-funds and history. The first valid claim that OakGate commits is permanent.
-It revokes the bearer credential and every copy. The winning holder can
-then rewrite the same physical card with a fresh personal credential.
-Skipping or interrupting that rewrite leaves the wallet registered.
+Bob can [redeem the remaining value](059-claim-a-gift-card.md) into
+a new or existing personal Acorn. The first committed claim revokes
+every copy. After delivery he can rewrite the same card with a fresh
+personal credential. Skipping the rewrite leaves redemption complete.
+
+For a [returnable gift](062-gift-lifecycle.md), a first successful purchase
+or committed redemption before expiry ends return eligibility for every
+asset. Alice can track the gift in [Gifts](063-gifts.md) without seeing
+Bob's purchases or registration.
 
 ## If something goes wrong
 

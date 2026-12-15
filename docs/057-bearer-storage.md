@@ -38,7 +38,8 @@ A terminal reference grants no authority to create or fund a gift.
 The new rows do not grant spending or sign-in rights. A future implementation
 must verify the issuance request, credential, exact asset and amount, reconcile
 delivery independently and guard transitions before enabling activation.
-A claimed wallet requires a later change to the binding rules.
+[Redemption](059-claim-a-gift-card.md) keeps the gift unbound. Active
+bearer access and retirement still require new lifecycle checks.
 
 ## Stage 1 — Application only
 

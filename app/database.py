@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
-from app.migrations import bearer, provisioning, sqlite_schema, wallet_bindings
+from app.migrations import bearer, gifts, provisioning, sqlite_schema, wallet_bindings
 from app.migrations.baseline import OBJECTS
 from app.db_diagnostics import diagnostic
 
@@ -46,10 +46,10 @@ def initialize_sqlite(path):
     with closing(sqlite3.connect(path, timeout=5)) as db, db:
         db.execute('BEGIN IMMEDIATE')
         revision = sqlite_schema.version(db)
-        if revision in (wallet_bindings.REVISION, bearer.REVISION, provisioning.REVISION):
+        if revision in (wallet_bindings.REVISION, bearer.REVISION, provisioning.REVISION, gifts.REVISION):
             sqlite_schema.validate(db)
             return revision
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name IN ('wallet_bindings','bearer_wallets','bearer_issuances','bearer_funding','bearer_provisions')").fetchone():
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name IN ('wallet_bindings','bearer_wallets','bearer_issuances','bearer_funding','bearer_provisions','gift_lifecycle','gift_reservations','gift_transfers')").fetchone():
             raise StorageError('Unversioned wallet bindings. Stop and check the schema.')
         for item in OBJECTS:
             if item['type'] == 'table':
@@ -106,7 +106,8 @@ class Database:
             fd = os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600)
             os.close(fd)
             self.revision = initialize_sqlite(self.path)
-        self.has_provisioning = self.revision == provisioning.REVISION
+        self.has_gift_storage = self.revision == gifts.REVISION
+        self.has_provisioning = self.has_gift_storage or self.revision == provisioning.REVISION
         self.has_bearer_storage = self.has_provisioning or self.revision == bearer.REVISION
         self.has_bindings = self.has_bearer_storage or self.revision == wallet_bindings.REVISION
 

@@ -1,5 +1,11 @@
 # 052 — Separating wallet access from sign-in
 
+> **Historical proposal · Updated direction, 15 December 2026.**
+> The same-wallet claim and rebinding sections below are superseded.
+> [Redemption](059-claim-a-gift-card.md) transfers remaining balances into
+> a new or existing personal Acorn. The gift stays unbound and is
+> [retired after settlement](062-gift-lifecycle.md).
+
 **Working audit · 14 December 2026 · OakGate dd4f558 · No production changes**
 
 [Bearer Acorns](051-bearer-acorns.md) needs a wallet to exist before its

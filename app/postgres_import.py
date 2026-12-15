@@ -16,7 +16,7 @@ from sqlalchemy import BigInteger, Double, LargeBinary, Text, select, text
 
 from app.database import WRITE_LOCK, cutover_marker, postgres_engine
 from app.db_migrations import backup_database, open_existing
-from app.migrations import bearer, provisioning, wallet_bindings
+from app.migrations import bearer, gifts, provisioning, wallet_bindings
 from app.migrations.baseline import REVISION as SQLITE_REVISION
 from app.migrations.sqlite_schema import validate, version
 from app.postgres_migrations import REVISION, verify as verify_schema
@@ -31,9 +31,10 @@ def validate_source(db):
     if validate(db):
         raise ImportRefused('Source schema is incomplete; adopt the SQLite baseline first.')
     revision = version(db)
-    if revision in (bearer.REVISION, provisioning.REVISION):
+    if revision in (bearer.REVISION, provisioning.REVISION, gifts.REVISION):
         bearer.check_storage(db.execute)
-        return provisioning.schema if revision == provisioning.REVISION else bearer.schema
+        return {bearer.REVISION: bearer.schema, provisioning.REVISION: provisioning.schema,
+                gifts.REVISION: gifts.schema}[revision]
     if revision == wallet_bindings.REVISION:
         wallet_bindings.check_coverage(db.execute)
         return with_bindings
@@ -121,7 +122,7 @@ def lock_target(target, schema):
     target.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': WRITE_LOCK})
     revision = verify_schema(target)
     expected = {metadata: REVISION, with_bindings: wallet_bindings.REVISION, bearer.schema: bearer.REVISION,
-                provisioning.schema: provisioning.REVISION}[schema]
+                provisioning.schema: provisioning.REVISION, gifts.schema: gifts.REVISION}[schema]
     if revision != expected:
         raise ImportRefused('Source and target must have matching wallet binding revisions.')
     # Also exclude direct SQL writers that do not use the application's lock.
