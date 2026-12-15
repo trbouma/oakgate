@@ -11,7 +11,7 @@ from sqlalchemy import inspect, text
 from app.database import postgres_engine, WRITE_LOCK
 from app.db_diagnostics import SchemaValidationError, diagnostic
 from app.postgres_schema import metadata, with_bindings
-from app.migrations import bearer, wallet_bindings
+from app.migrations import bearer, provisioning, wallet_bindings
 
 REVISION = '0001_postgres_schema'
 
@@ -40,6 +40,8 @@ def verify(connection, *, runtime=False):
         schema = with_bindings
     elif revisions == [bearer.REVISION]:
         schema = bearer.schema
+    elif revisions == [provisioning.REVISION]:
+        schema = provisioning.schema
     else:
         raise SchemaValidationError('PostgreSQL revision mismatch')
     if tables != set(schema.tables) | {'alembic_version'}:
@@ -75,8 +77,9 @@ def verify(connection, *, runtime=False):
             if (actual['column_names'] != [c.name for c in index.columns] or actual['unique'] != index.unique
                     or normalized(actual.get('dialect_options', {}).get('postgresql_where')) != normalized(index.dialect_options['postgresql']['where'])):
                 raise SchemaValidationError('PostgreSQL index definition mismatch: ' + index.name)
-    if schema is bearer.schema:
-        for table in bearer.TABLES:
+    if schema in (bearer.schema, provisioning.schema):
+        tables = bearer.TABLES + ((provisioning.drafts,) if schema is provisioning.schema else ())
+        for table in tables:
             keys = inspector.get_foreign_keys(table.name, schema='public')
             expected = sorted((fk.parent.name, fk.column.table.name, fk.column.name)
                               for fk in table.foreign_keys)
@@ -86,8 +89,12 @@ def verify(connection, *, runtime=False):
             if actual != expected or len(keys) != len(expected):
                 raise SchemaValidationError('Incorrect bearer reference: ' + table.name)
         if runtime:
-            verify_bearer_grants(connection, connection.exec_driver_sql('SELECT current_user').scalar_one())
-    if schema in (with_bindings, bearer.schema):
+            role = connection.exec_driver_sql('SELECT current_user').scalar_one()
+            if schema is provisioning.schema:
+                verify_provisioning_grants(connection, role)
+            else:
+                verify_bearer_grants(connection, role)
+    if schema in (with_bindings, bearer.schema, provisioning.schema):
         keys = inspector.get_foreign_keys('wallet_bindings', schema='public')
         if (len(keys) != 1 or keys[0]['constrained_columns'] != ['owner']
                 or keys[0]['referred_schema'] not in (None, 'public')
@@ -121,8 +128,8 @@ def verify_binding_grants(connection, role):
             raise SchemaValidationError('Unexpected wallet binding privileges')
 
 
-def verify_bearer_grants(connection, role):
-    for table in bearer.TABLES:
+def verify_bearer_grants(connection, role, tables=bearer.TABLES):
+    for table in tables:
         valid = connection.execute(text("""
             SELECT has_table_privilege(:role,:name,'SELECT')
             AND NOT has_table_privilege(:role,:name,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
@@ -132,8 +139,37 @@ def verify_bearer_grants(connection, role):
             raise SchemaValidationError('Bearer storage must be read-only for the runtime role')
 
 
+def verify_provisioning_grants(connection, role):
+    verify_bearer_grants(connection, role, (bearer.issuances, bearer.funding))
+    for table in (bearer.wallets, provisioning.drafts):
+        params = {'role': role, 'name': 'public.' + table.name}
+        valid = connection.execute(text("""
+            SELECT has_table_privilege(:role,:name,'SELECT')
+            AND NOT has_table_privilege(:role,:name,'DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            AND NOT has_any_column_privilege(:role,:name,'REFERENCES')
+        """), params).scalar_one()
+        if not valid:
+            raise SchemaValidationError('Invalid provisioning permissions')
+        for column in table.columns:
+            insert, update = connection.execute(text("""
+                SELECT has_column_privilege(:role,:name,:col,'INSERT'),
+                       has_column_privilege(:role,:name,:col,'UPDATE')
+            """), dict(params, col=column.name)).one()
+            if (insert, update) != (column.name != 'initialized_at', column.name == 'initialized_at'):
+                raise SchemaValidationError('Invalid provisioning column permissions')
+
+
 def upgrade_bearer(url, runtime_role):
-    """Add storage only. Require a complete, already bound personal database."""
+    return _upgrade_storage(url, runtime_role, provisions=False)
+
+
+def upgrade_provisioning(url, runtime_role):
+    return _upgrade_storage(url, runtime_role, provisions=True)
+
+
+def _upgrade_storage(url, runtime_role, *, provisions):
+    source = bearer.REVISION if provisions else wallet_bindings.REVISION
+    target = provisioning.REVISION if provisions else bearer.REVISION
     if not re.fullmatch('[a-z_][a-z0-9_]{0,62}', runtime_role or ''):
         raise SchemaValidationError('Specify the existing runtime role')
     engine = postgres_engine(url)
@@ -141,20 +177,31 @@ def upgrade_bearer(url, runtime_role):
         with engine.begin() as connection:
             connection.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': WRITE_LOCK})
             connection.exec_driver_sql('LOCK TABLE public.wallets, public.alembic_version IN SHARE ROW EXCLUSIVE MODE')
-            if verify(connection) != wallet_bindings.REVISION:
-                raise SchemaValidationError('Bearer storage requires revision 0002')
+            if verify(connection) != source:
+                raise SchemaValidationError('Storage upgrade requires revision ' + source[:4])
             connection.exec_driver_sql('LOCK TABLE public.wallet_bindings IN SHARE ROW EXCLUSIVE MODE')
             verify_binding_grants(connection, runtime_role)
+            if provisions:
+                verify_bearer_grants(connection, runtime_role)
+                connection.exec_driver_sql('LOCK TABLE public.bearer_wallets IN SHARE ROW EXCLUSIVE MODE')
             cfg = Config()
             cfg.set_main_option('script_location', str(Path(__file__).parent / 'pg_migrations'))
-            cfg.attributes.update(connection=connection, verified_bearer_upgrade=True)
-            command.upgrade(cfg, bearer.REVISION)
+            cfg.attributes.update(connection=connection, verified_bearer_upgrade=not provisions,
+                                  verified_provisioning_upgrade=provisions)
+            command.upgrade(cfg, target)
             role = connection.dialect.identifier_preparer.quote_identifier(runtime_role)
-            for table in bearer.TABLES:
-                connection.exec_driver_sql('GRANT SELECT ON public.' + table.name + ' TO ' + role)
-            if verify(connection) != bearer.REVISION:
-                raise SchemaValidationError('Bearer upgrade incomplete')
-            verify_bearer_grants(connection, runtime_role)
+            if provisions:
+                connection.exec_driver_sql('GRANT INSERT ON public.bearer_wallets TO ' + role)
+                connection.exec_driver_sql(
+                    'GRANT SELECT, INSERT (id,owner,funder,request_key,encrypted_plan,created_at), '
+                    'UPDATE (initialized_at) ON public.bearer_provisions TO ' + role)
+                verify_provisioning_grants(connection, runtime_role)
+            else:
+                for table in bearer.TABLES:
+                    connection.exec_driver_sql('GRANT SELECT ON public.' + table.name + ' TO ' + role)
+                verify_bearer_grants(connection, runtime_role)
+            if verify(connection) != target:
+                raise SchemaValidationError('Storage upgrade incomplete')
             return bearer.check_storage(connection.exec_driver_sql)
     finally:
         engine.dispose()
@@ -207,13 +254,13 @@ def initialize(url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['init', 'check', 'check-runtime', 'check-bindings', 'upgrade-bindings', 'upgrade-bearer'])
+    parser.add_argument('action', choices=['init', 'check', 'check-runtime', 'check-bindings', 'upgrade-bindings', 'upgrade-bearer', 'upgrade-provisioning'])
     parser.add_argument('--runtime-role')
     parser.add_argument('--writers-stopped', action='store_true')
     parser.add_argument('--backup-verified', action='store_true')
     parser.add_argument('--legacy-owners-confirmed', action='store_true')
     args = parser.parse_args()
-    if args.action == 'upgrade-bearer' and not (args.runtime_role and args.writers_stopped and args.backup_verified):
+    if args.action in ('upgrade-bearer', 'upgrade-provisioning') and not (args.runtime_role and args.writers_stopped and args.backup_verified):
         parser.error('Confirm stopped writers, verified backup and the runtime role')
     if args.action == 'upgrade-bindings' and not (args.runtime_role and args.writers_stopped
             and args.backup_verified and args.legacy_owners_confirmed):
@@ -223,6 +270,11 @@ def main():
     phase = 'configuration'
     try:
         revision = REVISION
+        if args.action == 'upgrade-provisioning':
+            phase = 'provisioning_upgrade'
+            counts = upgrade_provisioning(url, args.runtime_role)
+            print('Provisioning storage installed. Run check-runtime before restarting.', counts)
+            return
         if args.action == 'upgrade-bearer':
             phase = 'bearer_upgrade'
             counts = upgrade_bearer(url, args.runtime_role)
@@ -244,14 +296,14 @@ def main():
                     connection.exec_driver_sql('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
                     phase = 'schema_and_permissions'
                     revision = verify(connection, runtime=args.action == 'check-runtime')
-                    if revision == bearer.REVISION:
+                    if revision in (bearer.REVISION, provisioning.REVISION):
                         counts = bearer.check_storage(connection.exec_driver_sql)
                         print('Wallet bindings verified:', counts['personal'])
                         print('Pending bearer wallets:', counts['bearer'])
                     if args.action == 'check-bindings':
                         counts = wallet_bindings.validate_owners(
                             connection.exec_driver_sql('SELECT w.owner,w.status FROM wallets w JOIN wallet_bindings b ON w.owner=b.owner'
-                                                       if revision == bearer.REVISION else 'SELECT owner,status FROM wallets'))
+                                                       if revision in (bearer.REVISION, provisioning.REVISION) else 'SELECT owner,status FROM wallets'))
                         print('Wallet counts:', counts)
                     if revision == wallet_bindings.REVISION:
                         count = wallet_bindings.check_coverage(connection.exec_driver_sql)

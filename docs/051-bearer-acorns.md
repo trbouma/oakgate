@@ -16,7 +16,7 @@ relationships, following [decision 050](050-web-first-native-capabilities.md).
 
 | Task | Before claim | After claim |
 | --- | --- | --- |
-| Check balances and pay at an online POS | Tap the active card | Use a replacement card after enrollment |
+| Check balances and pay at an online POS | Tap the active card | Rewrite the same card or pair a replacement |
 | Receive more funds | Proposed through an enabled payment address or card lookup, subject to limits | Normal wallet receiving |
 | Use the full web wallet, see history or manage cards | Unavailable | Sign in to the linked account |
 | Reveal recovery information | Unavailable | Existing fresh authentication and disclosure rules apply |
@@ -44,18 +44,19 @@ See [card trust and loss](029-nfc-card-trust.md).
    another one. The funder retains their own wallet.
 2. **Prepare an independent Acorn.** Allocate a new opaque custody owner and
    create an Acorn through the existing adapter. Persist pending material
-   before relay setup. Establish the receipt handle and confirm relay
-   initialization. Neither the funder nor the terminal receives the new
-   wallet's recovery material or a management session.
-3. **Write and verify an inactive card.** For the first pilot, use the
-   [Android POS writer](047-android-pos-nfc-milestone.md) with a separate
-   gift issuance request. Show the same terminal and request on both screens.
-   Never pair the new card to the funder's own wallet. Confirm overwrite,
-   write and read back. Verification alone must leave spending disabled.
-4. **Fund and activate.** Transfer the approved assets into the new Acorn.
+   before relay setup. Confirm initialization without publishing a public
+   handle. The funder receives neither the new wallet's recovery material
+   nor a management session.
+3. **Write and verify an inactive card.** The funder taps **Write card**
+   in the Android wallet, confirms any permitted overwrite and holds the
+   card to the same phone for writing and read-back. Match the credential
+   to the gift. Never pair it to the funder's own wallet. Verification
+   alone must leave spending disabled.
+4. **Fund and activate.** The funder reviews the final amount and fees in
+   the wallet and taps **Fund card** to approve the transfer.
    Confirm receipt of every leg before enabling the card. Record activation
    and close the issuance authority together. Only then display **Ready to
-   give**. Supply any sealed claim material separately. The funder keeps
+   give**. Hand over the ordinary NFC card. The funder keeps
    their payment receipt, with no special right to inspect balances, reclaim
    funds, revoke the card, claim the wallet or follow later spending.
 5. **Spend without registration.** A participating POS displays the merchant,
@@ -65,40 +66,28 @@ See [card trust and loss](029-nfc-card-trust.md).
    receipt.
 6. **Claim only if desired.** Let the recipient start from a browser or an
    app. Explain custody, history and replacement of the spending credential.
-   Verify the claim, link the existing wallet and retire the old card as
+   Verify the claim, link the existing wallet and retire the bearer credential as
    described below. The account can now manage the wallet online.
 
-A wallet-only writer would remove the need for a separate POS terminal at
-issuance. That requires a new wallet capability. The current
-[wallet pilot](049-android-wallet-nfc-milestone.md) reads recipients.
-The funded holder needs neither app to pay.
+The [wallet holder's gift card flow](058-wallet-holder-gift-card.md)
+reserves gift provisioning and funding for the signed-in holder in the
+Android wallet. The POS may still pair a personal card with an existing
+Acorn after the holder approves. POS credentials cannot authorize any
+gift issuance step. The recipient needs neither app to pay.
 
-## The main design problem is transferring exclusive control
+## First valid claimant wins
 
-Removing the funder's server permissions cannot erase a copy of a card or
-secret. A person who prepares an ordinary tag can keep a copy before giving
-it away. A printed PIN shown to that person does not fix this. **Do not
-promise exclusive possession with the current cards.**
+Use ordinary writable NFC cards. The first eligible account to complete
+a valid claim with the active gift credential permanently registers the
+Acorn. No separate claim code is required. The server must commit the
+binding and disable the original credential and all copies together.
+The holder can then rewrite the same physical card with a fresh personal
+payment credential or continue without a card.
 
-For a supervised pilot, separate the spending credential from a high-entropy,
-single-use claim secret delivered under a sealed cover by a trusted issuer.
-Bind a non-secret pack reference to the gift at issuance. Store only a
-verifier for the secret. Keep it out of the tag, funder's UI, terminal
-responses, URLs, analytics and logs. Require the recipient to check the seal.
-A sealed pack adds trust in its producer and distribution. A retained copy
-of the spending credential can still spend before claim.
-
-For a browser without NFC, consider a participating POS that attests a fresh
-tap to a short-lived browser challenge. Enter the separate secret only at
-the wallet's trusted site. A POS must never select the account that claims
-the wallet. Require an equivalent proof on every client.
-
-**Open decision for unrestricted person-to-person gifts.** If the giver
-controls every credential at handoff, the service cannot distinguish that
-giver from the recipient. Evaluate recipient-controlled activation, private
-reissuance at a trusted terminal or stronger card hardware before promising
-this model beyond low-value trials. Passing on the plastic without the claim
-material transfers the ability to spend but leaves the claim right elsewhere.
+Anyone with a copy, including the giver or a reader that retained the
+credential, could spend or claim first. OakGate cannot distinguish copies
+from the original. Explain this before funding and at handoff. Limit the
+pilot to low values. See [the claim flow](059-claim-a-gift-card.md).
 
 ## What needs to change in OakGate
 
@@ -117,10 +106,10 @@ namespace for a new bearer wallet. Do not create a dummy Keycloak user.
 | Proposed data | Purpose and constraints |
 | --- | --- |
 | Account binding | Map the authenticated issuer/subject key to a custody owner. Enforce one account per wallet and one wallet per account for the pilot. An unclaimed wallet has no binding. |
-| Gift issuance | Keep an opaque issuance ID, funder, destination owner, approved terms, terminal, card reference, expiry and progress. The funder may see issuance status and their own receipt only. |
+| Gift issuance | Keep an opaque issuance ID, funder, destination owner, approved terms, wallet request reference, card reference, expiry and progress. The funder may see issuance status and their own receipt only. |
 | Funding legs | One durable row per issuance and asset, with amount, fees, request reference, delivery evidence and reconciliation state. Enforce uniqueness across retries. |
 | Card policy | Record allowed operations, limits and activation state against a specific wallet and credential. Track suspension and revocation separately from custody setup. |
-| Claim grant | Bind the verifier, expiry, attempt limits, credential generation and consumption state to this wallet. Keep administrative audit events free of secrets. |
+| Claim state | Record the irreversible claim on the wallet. Bind each short-lived attempt to the account, session and credential generation. Keep administrative audit events free of secrets. |
 
 Backfill explicit bindings for existing connected and pending wallets without
 rewriting owner keys, encrypted envelopes, journals, handles or active cards.
@@ -153,10 +142,10 @@ while settlement is pending. Keep each Clear mint and unit separate.
 | Custody and account routes | `app/custody.py`, `app/wallets.py`, `app/wallet_routes.py` support pending initialization and retry | Extract provisioning independent of the session. Audit every direct `identity_key` call, including preferences, payments, records, messages, POS, NFC login and recovery. Test both database backends. |
 | Receiving and discovery | `app/ecash.py` polls active wallets without browser sessions. Wallet initialization reserves a default handle. | Separate internal funding from public discovery. Check whether active but unissued wallets can receive unsolicited funds. Apply the policy at discovery and resolution, and reconcile arrivals even when spending is blocked. |
 | Funding | `app/send.py`, `app/payment_store.py` and Acorn already manage transfers and uncertain outcomes | Add an issuance coordinator over existing payment operations. Prove same-home Cash and Clear delivery to an unbound wallet and determine which receipt identifiers survive restart. |
-| Card issuance | `CardStore.verify` in `app/nfc_cards.py` currently activates the card on matching read-back | Add a distinct verified-but-inactive gift path. Preserve normal pairing and PIN behavior. Scope terminal authority to one issuance. Reject gift credentials at ordinary pairing and login endpoints. |
+| Card issuance | `CardStore.verify` in `app/nfc_cards.py` currently activates the card on matching read-back | Add a distinct verified-but-inactive gift path. Preserve normal pairing and PIN behavior. Bind native writing to one authenticated gift request. Reject gift credentials at ordinary pairing and login endpoints. |
 | Spending | `app/pos_card_payment.py` uses a merchant receipt, reserves attempts and rechecks card authority | Check gift policy at final authorization as well as lookup. Cover balance, recipient resolution, debit, records and federated routes. Deny unsupported purposes and remote terminals during the first pilot. |
 | Claim and recovery | `app/recovery.py` currently compares the login-derived owner at several stages | Bind fresh authentication to the same subject, session and resolved owner. Invalidate stale approvals on claim. Preserve the [separate recovery disclosure checks](016-recovery-disclosure.md). |
-| User interfaces | POS already writes and verifies. Wallet and browser support review. | Add funder review, interrupted issuance status, clear handoff instructions and a browser claim flow. Check whether existing POS messages can express the inactive state before changing the APK. |
+| User interfaces | POS already writes and verifies. Wallet and browser support review. | Add funder review, interrupted issuance status, clear handoff instructions and a browser claim flow. Add native writing and read-back to the wallet APK. |
 
 Keep user-key operations, transfers, proof handling, wallet identity and
 authoritative history in Acorn through `app/wallets.py`. Use Stroma for Nostr
@@ -181,29 +170,32 @@ separate. A wallet may be active for receiving while a gift is still blocked.
 
 Do not treat multiple transfers as one database transaction. Use stable
 operation references and reconcile against Acorn. Before any confirmed
-funding, cancellation can invalidate the unused card and claim grant. After
+funding, cancellation can invalidate the unused credential and pending claim attempts. After
 a transfer may have started, block cancellation until reconciled. A refund
 requires a separately authorized, recorded transfer under an agreed policy.
 Test restoration from backup without reviving revoked cards or consumed claims.
 
 ## Claim the existing wallet exactly once
 
+See [Claim a gift card as your OakGate wallet](059-claim-a-gift-card.md)
+for the registration journey, handoff options and account conflicts.
+
 1. Require fresh Keycloak authentication, explicit custody acceptance and
    a session-bound request. If the account already has a wallet or setup in
    progress, stop before consuming a claim. Never replace or silently merge it.
-2. Check the active card, separate claim proof, expiry and attempt limits.
+2. Check the active gift credential, unclaimed state, expiry and attempt limits.
    Give generic failures. Never let a balance check, card PIN, funding
    receipt or knowledge of a wallet handle grant a claim.
 3. Serialize claim against debits, replacement and other claims. Block new
    debits while resolving in-flight operations. Defer claim if an outcome
-   is uncertain. Recheck the binding, card generation and claim grant under
+   is uncertain. Recheck the binding, card generation and bearer state under
    lock. Enforce both uniqueness constraints in the database.
-4. In one transaction link the account, consume the grant, invalidate other
+4. In one transaction link the account, mark it permanently claimed, invalidate other
    claim sessions and revoke all pre-claim spending credentials. Failures
    must leave no partial binding. A repeated completion returns the existing
    result only to the successful claimant.
-5. Show the same Acorn and remaining balances. Offer a new card through the
-   normal issuance flow. Do not enable card login automatically. Confirm the
+5. Show the same Acorn and remaining balances. Offer to rewrite the
+   same tag with a fresh personal credential or pair a replacement. Do not enable card login automatically. Confirm the
    old card and any copy fail and the funder has no management access.
 
 Claiming preserves provider custody. Independent restoration and
@@ -215,14 +207,14 @@ Claiming preserves provider custody. Independent restoration and
    wallet worker and card authority check. Add characterization tests for
    existing personal wallets, including pending setup, recovery, card login
    and payment retry. Prove a migration and rollback on SQLite and PostgreSQL.
-2. **Synthetic single-asset trial.** Use an isolated home, one trusted POS,
-   test assets and a disposable tag. Demonstrate creation without a login,
+2. **Synthetic single-asset trial.** Use an isolated home, an Android
+   wallet, test assets and a disposable tag. Use a POS only for checkout. Demonstrate creation without a login,
    duplicate-safe funding, verified activation, card-only balance and one
    receipt-bound payment. Check that a second terminal cannot overspend.
 3. **Claim and continuity trial.** Race two claimants and a debit. Verify a
    single winner, stable wallet identity, preserved history, account conflict
    handling, rejection of copied old cards and no funder access. Exercise
-   browser claim without NFC, loss, expiration and backup restoration.
+   browser handoff to Android, loss, expiration and backup restoration.
 4. **Multi-asset trial.** Add Clear by exact mint and unit. Interrupt every
    transfer boundary, including a partial Cash and Clear gift. Verify no
    duplicate delivery, silent conversion or inaccessible untracked balance.
@@ -232,7 +224,5 @@ Claiming preserves provider custody. Independent restoration and
    unsupervised issuance, cross-home use and multiple wallets per login until
    their trust and recovery models have been reviewed.
 
-The first decision is **who can privately deliver a claim credential the
-giver never sees**. The first engineering task is to trace and test owner
-resolution without changing existing wallet access. Both can proceed before
-any funds move.
+Before a real-value pilot, test the copied-card warning, competing claims
+and safe recovery after an interrupted rewrite.

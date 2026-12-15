@@ -220,7 +220,8 @@ def test_postgres_0003_upgrade_rollback_runtime_and_import(tmp_path, monkeypatch
         engine.dispose()
 
 
-def test_live_session_and_personal_card_survive_0003(tmp_path):
+@pytest.mark.parametrize('provisions', [False, True])
+def test_live_session_and_personal_card_survive_storage_upgrade(tmp_path, provisions):
     import asyncio
     from urllib.parse import urlsplit
     from app.identity import ServiceIdentity
@@ -248,6 +249,8 @@ def test_live_session_and_personal_card_survive_0003(tmp_path):
             authority = cards.balance_authority(terminal, tag)
             before = snapshot(store), bindings(store)
             migrate(store)
+            if provisions:
+                runner.upgrade(store.path, tmp_path / 'pre-provisioning', provisions=True)
             service.store = CustodyStore(tmp_path, key, explicit_bindings=True)
             assert CardStore(service.store, cards.origin).balance_authority(terminal, tag) == authority
             assert '1,234' in (await client.get('/account')).text

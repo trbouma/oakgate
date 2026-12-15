@@ -71,6 +71,9 @@ nav:
       - Resolving wallet access (Phase 4): 055-wallet-resolution.md
       - Bearer card trial (Phase 5): 056-bearer-card-trial.md
       - Bearer wallet storage (Phase 5B): 057-bearer-storage.md
+      - Create and fund a gift card (proposal): 058-wallet-holder-gift-card.md
+      - Claim a gift card (proposal): 059-claim-a-gift-card.md
+      - Gift preparation (Phase 5C): 060-wallet-provisioning.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md

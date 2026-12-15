@@ -30,6 +30,7 @@ from app.templating import localization_context
 from app.oidc import KeycloakProvider
 from app.sessions import MemoryStore, RedisStore
 from app.wallets import configured_service
+from app.gift_provisioning import configured_provisioner
 from app.wallet_routes import router as wallet_router
 from app.record_routes import router as record_router
 from app.payments import PaymentService, router as payment_router
@@ -73,6 +74,7 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     app.state.pos_tasks = set()
     app.state.binding_comparison = BindingComparison()
     app.state.wallets = wallets if wallets is not None else configured_service()
+    app.state.gift_provisioning = configured_provisioner(app.state.wallets)
     pos_origin = origin(os.getenv('OAKGATE_POS_PUBLIC_URL', 'https://pos.oakgate.safebox.dev'), 'OAKGATE_POS_PUBLIC_URL')
     app.state.pos = POSStore(app.state.wallets.store, pos_origin) if app.state.wallets else None
     app.state.ecash = EcashReceiver(app.state.wallets) if app.state.wallets else None

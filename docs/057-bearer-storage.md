@@ -29,8 +29,14 @@ characters, have a marker, have no binding and remain pending. Startup
 validation rejects an unclassified wallet, overlapping authority or an
 active bearer wallet. Personal setup cannot activate a bearer owner.
 
+The [proposed Android wallet flow](058-wallet-holder-gift-card.md) lets
+the wallet holder issue a card directly. Revision 0003 still requires a
+terminal. A later migration must support wallet-only gift provisioning
+while preserving terminal attribution for existing personal card pairing.
+A terminal reference grants no authority to create or fund a gift.
+
 The new rows do not grant spending or sign-in rights. A future implementation
-must verify the terminal, credential, exact asset and amount, reconcile
+must verify the issuance request, credential, exact asset and amount, reconcile
 delivery independently and guard transitions before enabling activation.
 A claimed wallet requires a later change to the binding rules.
 

@@ -63,8 +63,8 @@ It does not change the production requirement that every wallet be bound.
 3. Replace simulated transfers with test-asset Acorn receipts, including
    fees, independent confirmation, uncertain delivery and reconciliation
    after a restart. Test revocation, loss and replacement before real funds.
-4. Decide how to deliver a separate private claim credential. A copyable
-   NFC tag cannot prove exclusive possession. Agree on limits, expiry,
+4. Test [first valid claimant wins](059-claim-a-gift-card.md) with copied
+   tags and interrupted rewrites. Agree on limits, expiry,
    refunds and custody terms. Clear credits and claiming remain separate work.
 
 See the [bearer Acorn proposal](051-bearer-acorns.md) for privacy,
