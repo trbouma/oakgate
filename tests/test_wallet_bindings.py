@@ -7,6 +7,7 @@ from alembic import command
 from cryptography.fernet import Fernet
 
 from app import db_migrations as runner
+from app.binding_comparison import compare_binding
 from app.custody import CustodyStore, AlreadyConnected, identity_key, resolve_wallet_owner
 from app.database import StorageError, cutover_marker
 from app.migrations import wallet_bindings
@@ -186,7 +187,11 @@ def test_postgres_binding_rehearsal(tmp_path, monkeypatch):
         assert pg.upgrade_bindings(admin, role.username) == 2
         store = CustodyStore(tmp_path, key, database_url=runtime)
         try:
+            assert compare_binding(store, USER) == 'active'
+            assert compare_binding(store, dict(USER, sub='bob')) == 'pending'
+            assert compare_binding(store, dict(USER, sub='carol')) == 'unconnected'
             assert_preserved(store, before, old_ticket, old_payment)
+            assert compare_binding(store, dict(USER, sub='carol')) == 'pending'
             with pytest.raises(ValueError, match='Expected revision'):
                 pg.upgrade_bindings(admin, role.username)
         finally:
@@ -240,3 +245,74 @@ def test_session_survives_upgrade_and_new_wallet_setup_is_atomic(tmp_path):
             assert service.store.get(other)['status'] == 'active' and backend.created == 1
 
     asyncio.run(run())
+
+
+def test_binding_comparison_never_selects_a_wallet(tmp_path, caplog, monkeypatch):
+    import asyncio
+    from app import binding_comparison
+    from app.auth import current_session
+    from fastapi import Request
+    from test_wallets import setup, login
+
+    async def run():
+        key = Fernet.generate_key()
+        client, sessions, service, _ = setup(tmp_path)
+        app = client._transport.app
+        counts = app.state.binding_comparison.counts
+
+        @app.get('/test-double-session')
+        async def twice(request: Request):
+            assert await current_session(request)
+            assert await current_session(request)
+            return True
+
+        async with client:
+            service.store = CustodyStore(tmp_path, key)
+            owner = await login(client, sessions, sub='alice', issuer=USER['iss'])
+            service.store.insert(owner, {'npub': 'existing', 'relay': service.default_relay}, 'active')
+            assert (await client.get('/test-double-session')).status_code == 200
+            assert not counts
+            runner.upgrade(service.store.path, tmp_path / 'backup', bindings=True)
+            service.store = CustodyStore(tmp_path, key)
+            assert (await client.get('/test-double-session')).status_code == 200
+            assert counts == {'active': 1}
+
+            # Simulate a future unequal mapping only in this disposable SQLite fixture.
+            with closing(sqlite3.connect(service.store.path)) as db, db:
+                db.execute('PRAGMA ignore_check_constraints=ON')
+                db.execute('UPDATE wallet_bindings SET account_key=?', (OTHER,))
+            assert '1,234' in (await client.get('/account')).text
+            assert counts['missing'] == 1
+            assert await login(client, sessions, sub='carol', issuer=USER['iss']) == OTHER
+            page = await client.get('/account')
+            assert 'Connect my Acorn' in page.text and '1,234' not in page.text
+            assert counts['mismatch'] == 1
+            assert bindings(service.store) == {OTHER: ACTIVE}
+
+            def fail(*args):
+                raise RuntimeError('sensitive fixture ' + ACTIVE)
+
+            monkeypatch.setattr(binding_comparison, 'compare_binding', fail)
+            await login(client, sessions, sub='alice', issuer=USER['iss'])
+            assert '1,234' in (await client.get('/account')).text
+            assert counts['error'] == 1
+            assert 'missing=1 mismatch=1 orphan=0 error=1' in caplog.text
+            for value in (ACTIVE, OTHER, USER['iss'], 'alice', 'carol', 'sensitive fixture'):
+                assert value not in caplog.text
+
+    asyncio.run(run())
+
+
+def test_binding_comparison_states(tmp_path):
+    key = Fernet.generate_key()
+    store = CustodyStore(tmp_path, key)
+    seed(store)
+    runner.upgrade(store.path, tmp_path / 'backup', bindings=True)
+    store = CustodyStore(tmp_path, key)
+    assert compare_binding(store, USER) == 'active'
+    assert compare_binding(store, dict(USER, sub='bob')) == 'pending'
+    assert compare_binding(store, dict(USER, sub='carol')) == 'unconnected'
+    with closing(sqlite3.connect(store.path)) as db, db:
+        db.execute('PRAGMA foreign_keys=OFF')
+        db.execute('INSERT INTO wallet_bindings VALUES (?,?)', (OTHER, OTHER))
+    assert compare_binding(store, dict(USER, sub='carol')) == 'orphan'

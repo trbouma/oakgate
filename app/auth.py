@@ -47,10 +47,13 @@ async def current_session(request):
         return None
     session = await request.app.state.store.get(record_key("session", value))
     if session and session["expires_at"] > time.time():
+        service = request.app.state.wallets
+        if service and not getattr(request.state, 'binding_observed', False):
+            request.state.binding_observed = True
+            await request.app.state.binding_comparison.observe(service.store, session['user'])
         if not hasattr(request.state, 'language'):
             from app.custody import identity_key
             from app.database import DATABASE_ERRORS
-            service = request.app.state.wallets
             try:
                 request.state.language = service.store.language(identity_key(session['user'])) if service else 'en'
             except DATABASE_ERRORS:

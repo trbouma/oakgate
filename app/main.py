@@ -18,6 +18,7 @@ from app.pos_store import POSStore
 from pos.config import origin
 from app.messages import router as message_router
 from app.recovery import router as recovery_router
+from app.binding_comparison import BindingComparison
 from app.auth import current_session, error_page, router
 from app.config import AuthSettings
 from app.version import APP_VERSION
@@ -70,6 +71,7 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     app = FastAPI(title="OakGate", description="OpenID Access Gate — part of the Mainstay family.",
                   version=APP_VERSION, servers=[{"url": settings.origin}], lifespan=lifespan)
     app.state.pos_tasks = set()
+    app.state.binding_comparison = BindingComparison()
     app.state.wallets = wallets if wallets is not None else configured_service()
     pos_origin = origin(os.getenv('OAKGATE_POS_PUBLIC_URL', 'https://pos.oakgate.safebox.dev'), 'OAKGATE_POS_PUBLIC_URL')
     app.state.pos = POSStore(app.state.wallets.store, pos_origin) if app.state.wallets else None
