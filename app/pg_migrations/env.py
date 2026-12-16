@@ -6,7 +6,8 @@ if (connection is None or connection.dialect.name != 'postgresql'
                 or config.attributes.get('verified_binding_upgrade')
                 or config.attributes.get('verified_bearer_upgrade')
                 or config.attributes.get('verified_provisioning_upgrade')
-                or config.attributes.get('verified_gift_upgrade'))
+                or config.attributes.get('verified_gift_upgrade')
+                or config.attributes.get('verified_timed_upgrade'))
         or context.is_offline_mode()):
     raise RuntimeError('Use python -m app.postgres_migrations with the verified offline runner')
 context.configure(connection=connection, transactional_ddl=True)

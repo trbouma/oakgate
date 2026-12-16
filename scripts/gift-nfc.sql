@@ -3,8 +3,10 @@
 BEGIN;
 DO $$
 BEGIN
-    IF (SELECT version_num FROM public.alembic_version) IS DISTINCT FROM '0005_gift_settlement' THEN
-        RAISE EXCEPTION 'Expected revision 0005';
+    IF (SELECT count(*) FROM public.alembic_version) <> 1 OR NOT EXISTS (
+        SELECT 1 FROM public.alembic_version WHERE version_num IN ('0005_gift_settlement', '0006_timed_gifts')
+    ) THEN
+        RAISE EXCEPTION 'Expected revision 0005 or 0006';
     END IF;
 END $$;
 CREATE SCHEMA gift_nfc;

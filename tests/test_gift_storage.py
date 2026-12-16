@@ -222,7 +222,7 @@ def test_approval_reopens_without_requote(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         save_approval(service, ACTIVE, replace(approval, funding=replace(plan, legs=(cash, cash))))
     save_approval(service, ACTIVE, approval)
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(ValueError, match='fixed gift term'):
         save_approval(service, ACTIVE, replace(approval, return_days=0))
     assert load_approval(reopen(), ACTIVE, ident) == approval
     assert inventory(service.store) == before

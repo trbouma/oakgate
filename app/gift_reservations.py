@@ -2,7 +2,7 @@
 from contextlib import closing
 
 from app.database import PostgresConnection, StorageError, postgres_engine
-from app.migrations.gifts import REVISION
+from app.migrations import gifts, timed_gifts
 
 
 def reserved(db, owner, *, except_operation=None):
@@ -19,7 +19,7 @@ PROGRESS = {'state', 'encrypted_evidence', 'event_id', 'lease', 'lease_until', '
 
 
 def _verify(conn):
-    if conn.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() != REVISION:
+    if conn.exec_driver_sql('SELECT version_num FROM alembic_version').scalar_one() not in (gifts.REVISION, timed_gifts.REVISION):
         raise StorageError('Gift settlement schema required')
     if conn.exec_driver_sql("""SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication
             OR rolbypassrls OR has_schema_privilege(current_user,'public','CREATE')

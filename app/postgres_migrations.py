@@ -11,7 +11,7 @@ from sqlalchemy import inspect, text
 from app.database import postgres_engine, WRITE_LOCK
 from app.db_diagnostics import SchemaValidationError, diagnostic
 from app.postgres_schema import metadata, with_bindings
-from app.migrations import bearer, gifts, provisioning, wallet_bindings
+from app.migrations import bearer, gifts, provisioning, timed_gifts, wallet_bindings
 
 REVISION = '0001_postgres_schema'
 
@@ -44,6 +44,8 @@ def verify(connection, *, runtime=False):
         schema = provisioning.schema
     elif revisions == [gifts.REVISION]:
         schema = gifts.schema
+    elif revisions == [timed_gifts.REVISION]:
+        schema = timed_gifts.schema
     else:
         raise SchemaValidationError('PostgreSQL revision mismatch')
     if tables != set(schema.tables) | {'alembic_version'}:
@@ -79,9 +81,9 @@ def verify(connection, *, runtime=False):
             if (actual['column_names'] != [c.name for c in index.columns] or actual['unique'] != index.unique
                     or normalized(actual.get('dialect_options', {}).get('postgresql_where')) != normalized(index.dialect_options['postgresql']['where'])):
                 raise SchemaValidationError('PostgreSQL index definition mismatch: ' + index.name)
-    if schema in (bearer.schema, provisioning.schema, gifts.schema):
+    if schema in (bearer.schema, provisioning.schema, gifts.schema, timed_gifts.schema):
         tables = bearer.TABLES + ((provisioning.drafts,) if schema is not bearer.schema else ())
-        if schema is gifts.schema:
+        if schema in (gifts.schema, timed_gifts.schema):
             tables += gifts.TABLES
         for table in tables:
             keys = inspector.get_foreign_keys(table.name, schema='public')
@@ -96,11 +98,11 @@ def verify(connection, *, runtime=False):
             role = connection.exec_driver_sql('SELECT current_user').scalar_one()
             if schema is not bearer.schema:
                 verify_provisioning_grants(connection, role)
-                if schema is gifts.schema:
+                if schema in (gifts.schema, timed_gifts.schema):
                     verify_bearer_grants(connection, role, gifts.TABLES)
             else:
                 verify_bearer_grants(connection, role)
-    if schema in (with_bindings, bearer.schema, provisioning.schema, gifts.schema):
+    if schema in (with_bindings, bearer.schema, provisioning.schema, gifts.schema, timed_gifts.schema):
         keys = inspector.get_foreign_keys('wallet_bindings', schema='public')
         if (len(keys) != 1 or keys[0]['constrained_columns'] != ['owner']
                 or keys[0]['referred_schema'] not in (None, 'public')
@@ -177,8 +179,14 @@ def upgrade_gifts(url, runtime_role):
     return _upgrade_storage(url, runtime_role, provisions=False, gift_storage=True)
 
 
-def _upgrade_storage(url, runtime_role, *, provisions, gift_storage=False):
-    if gift_storage:
+def upgrade_timed_gifts(url, runtime_role):
+    return _upgrade_storage(url, runtime_role, provisions=False, timed=True)
+
+
+def _upgrade_storage(url, runtime_role, *, provisions, gift_storage=False, timed=False):
+    if timed:
+        source, target = gifts.REVISION, timed_gifts.REVISION
+    elif gift_storage:
         source, target = provisioning.REVISION, gifts.REVISION
     elif provisions:
         source, target = bearer.REVISION, provisioning.REVISION
@@ -195,7 +203,9 @@ def _upgrade_storage(url, runtime_role, *, provisions, gift_storage=False):
                 raise SchemaValidationError('Storage upgrade requires revision ' + source[:4])
             connection.exec_driver_sql('LOCK TABLE public.wallet_bindings IN SHARE ROW EXCLUSIVE MODE')
             verify_binding_grants(connection, runtime_role)
-            if gift_storage:
+            if timed:
+                verify_bearer_grants(connection, runtime_role, gifts.TABLES)
+            if gift_storage or timed:
                 verify_provisioning_grants(connection, runtime_role)
                 connection.exec_driver_sql(
                     'LOCK TABLE public.bearer_wallets, public.bearer_provisions IN SHARE ROW EXCLUSIVE MODE')
@@ -205,11 +215,13 @@ def _upgrade_storage(url, runtime_role, *, provisions, gift_storage=False):
             cfg = Config()
             cfg.set_main_option('script_location', str(Path(__file__).parent / 'pg_migrations'))
             cfg.attributes.update(connection=connection, verified_bearer_upgrade=target == bearer.REVISION,
-                                  verified_gift_upgrade=gift_storage,
+                                  verified_gift_upgrade=gift_storage, verified_timed_upgrade=timed,
                                   verified_provisioning_upgrade=provisions)
             command.upgrade(cfg, target)
             role = connection.dialect.identifier_preparer.quote_identifier(runtime_role)
-            if gift_storage:
+            if timed:
+                verify_bearer_grants(connection, runtime_role, gifts.TABLES)
+            elif gift_storage:
                 for table in gifts.TABLES:
                     connection.exec_driver_sql('GRANT SELECT ON public.' + table.name + ' TO ' + role)
                 verify_bearer_grants(connection, runtime_role, gifts.TABLES)
@@ -277,13 +289,13 @@ def initialize(url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['init', 'check', 'check-runtime', 'check-bindings', 'upgrade-bindings', 'upgrade-bearer', 'upgrade-provisioning', 'upgrade-gifts'])
+    parser.add_argument('action', choices=['init', 'check', 'check-runtime', 'check-bindings', 'upgrade-bindings', 'upgrade-bearer', 'upgrade-provisioning', 'upgrade-gifts', 'upgrade-timed-gifts'])
     parser.add_argument('--runtime-role')
     parser.add_argument('--writers-stopped', action='store_true')
     parser.add_argument('--backup-verified', action='store_true')
     parser.add_argument('--legacy-owners-confirmed', action='store_true')
     args = parser.parse_args()
-    if args.action in ('upgrade-bearer', 'upgrade-provisioning', 'upgrade-gifts') and not (args.runtime_role and args.writers_stopped and args.backup_verified):
+    if args.action in ('upgrade-bearer', 'upgrade-provisioning', 'upgrade-gifts', 'upgrade-timed-gifts') and not (args.runtime_role and args.writers_stopped and args.backup_verified):
         parser.error('Confirm stopped writers, verified backup and the runtime role')
     if args.action == 'upgrade-bindings' and not (args.runtime_role and args.writers_stopped
             and args.backup_verified and args.legacy_owners_confirmed):
@@ -293,6 +305,11 @@ def main():
     phase = 'configuration'
     try:
         revision = REVISION
+        if args.action == 'upgrade-timed-gifts':
+            phase = 'timed_gift_upgrade'
+            counts = upgrade_timed_gifts(url, args.runtime_role)
+            print('Fixed terms installed. Run check-runtime before restarting.', counts)
+            return
         if args.action == 'upgrade-gifts':
             phase = 'gift_storage_upgrade'
             counts = upgrade_gifts(url, args.runtime_role)
@@ -324,14 +341,14 @@ def main():
                     connection.exec_driver_sql('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
                     phase = 'schema_and_permissions'
                     revision = verify(connection, runtime=args.action == 'check-runtime')
-                    if revision in (bearer.REVISION, provisioning.REVISION, gifts.REVISION):
+                    if revision in (bearer.REVISION, provisioning.REVISION, gifts.REVISION, timed_gifts.REVISION):
                         counts = bearer.check_storage(connection.exec_driver_sql)
                         print('Wallet bindings verified:', counts['personal'])
                         print('Pending bearer wallets:', counts['bearer'])
                     if args.action == 'check-bindings':
                         counts = wallet_bindings.validate_owners(
                             connection.exec_driver_sql('SELECT w.owner,w.status FROM wallets w JOIN wallet_bindings b ON w.owner=b.owner'
-                                                       if revision in (bearer.REVISION, provisioning.REVISION, gifts.REVISION) else 'SELECT owner,status FROM wallets'))
+                                                       if revision in (bearer.REVISION, provisioning.REVISION, gifts.REVISION, timed_gifts.REVISION) else 'SELECT owner,status FROM wallets'))
                         print('Wallet counts:', counts)
                     if revision == wallet_bindings.REVISION:
                         count = wallet_bindings.check_coverage(connection.exec_driver_sql)

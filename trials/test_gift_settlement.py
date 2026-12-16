@@ -297,7 +297,7 @@ def test_mixed_gift_requires_restore_on_every_mint(lab):
     asyncio.run(run())
 
 
-async def approved_batch(lab, tmp_path, assets, *, key=None):
+async def approved_batch(lab, tmp_path, assets, *, key=None, save=True):
     from contextlib import closing
     import json
     import time
@@ -336,6 +336,8 @@ async def approved_batch(lab, tmp_path, assets, *, key=None):
 
     wallets.wallet = open_material
     approval = Approval(wallets.funding, 1, 30, int(time.time()))
+    if not save:
+        return reopen, account, approval
     save_approval(service, account, approval)
     with closing(service.store.connect()) as db:
         assert db.execute('SELECT count(*) FROM gift_transfers').fetchone()[0] == len(assets)

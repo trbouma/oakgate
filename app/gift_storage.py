@@ -5,6 +5,8 @@ these tables. The Acorn outbox and its key remain separate recovery assets.
 """
 from contextlib import closing
 from dataclasses import asdict, dataclass
+from hashlib import sha256
+from hmac import compare_digest
 import json
 
 from acorn.funding import FundingQuote
@@ -12,6 +14,7 @@ from acorn.funding import FundingQuote
 from app.gift_funding import FundingLeg, GiftFunding, funding_reference
 from app.gift_provisioning import asset_key, parse_plan
 from app.wallets import normalize_relay
+from app.migrations import timed_gifts
 
 
 @dataclass(frozen=True)
@@ -51,7 +54,23 @@ def _terms(item, leg):
     return (leg.operation, asset_key(item), q.input_keyset, q.recipient_amount, q.total_fee, q.max_fee)
 
 
-def save_approval(provisioner, account, approval):
+def card_fingerprint(raw):
+    if not isinstance(raw, bytes) or len(raw) != 100 or not raw.startswith(b'OGG1'):
+        raise ValueError('Gift card mismatch')
+    return sha256(raw).hexdigest()
+
+
+def require_card(db, ident, origin, generation, raw):
+    """Compare a trusted reader result. Callers must independently establish freshness."""
+    fingerprint = card_fingerprint(raw)
+    card = db.execute("""SELECT fingerprint FROM gift_nfc.issuance
+        WHERE provision=? AND generation=? AND origin_wallet=? AND verified_at IS NOT NULL""",
+        (ident, generation, origin)).fetchone()
+    if not card or not compare_digest(card[0], fingerprint):
+        raise ValueError('Gift card mismatch')
+
+
+def save_approval(provisioner, account, approval, *, card=None):
     """Insert once. Conflicts roll back the whole batch, never overwrite an earlier decision."""
     store = provisioner.store
     plan = approval.funding
@@ -59,6 +78,10 @@ def save_approval(provisioner, account, approval):
     with closing(store.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         draft, assets = _draft(provisioner, db, account, ident)
+        if store.database.revision == timed_gifts.REVISION:
+            require_card(db, ident, draft['origin_wallet'], approval.generation, card)
+        if type(approval.return_days) is not int or approval.return_days not in timed_gifts.TERMS:
+            raise ValueError('Choose a fixed gift term')
         if (approval.approved_at < draft['initialized_at'] or len(plan.legs) != len(assets)
                 or plan.source == plan.destination):
             raise ValueError('Invalid approval')
@@ -71,7 +94,7 @@ def save_approval(provisioner, account, approval):
             if (identity['hex'] != expected or identity['npub'] != material['npub']
                     or (owner != account and normalize_relay(plan.relay) != relay)):
                 raise ValueError('Gift wallet changed')
-        header = dict(version=1, origin=draft['origin_wallet'], generation=approval.generation,
+        header = dict(version=2, policy='return_remaining', origin=draft['origin_wallet'], generation=approval.generation,
                       return_days=approval.return_days, approved_at=approval.approved_at,
                       source=plan.source, destination=plan.destination, relay=plan.relay,
                       operations=[leg.operation for leg in plan.legs])
@@ -108,7 +131,10 @@ def read_approval(provisioner, db, account, ident):
     if not row:
         raise ValueError('No gift approval')
     header = _open(store, 'approval:' + ident, row['encrypted_approval'])
-    if (header['version'] != 1 or header['origin'] != row['origin_wallet']
+    legacy = header['version'] == 1 and store.database.revision != timed_gifts.REVISION
+    timed = (header['version'] == 2 and header.get('policy') == 'return_remaining'
+             and row['return_days'] in timed_gifts.TERMS)
+    if (not (legacy or timed) or header['origin'] != row['origin_wallet']
             or header['origin'] != draft['origin_wallet']
             or any(header[k] != row[k] for k in ('generation', 'return_days', 'approved_at'))):
         raise ValueError('Inconsistent gift approval')

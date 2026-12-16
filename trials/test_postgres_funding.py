@@ -270,3 +270,17 @@ def test_operator_recovery_only(batch, cluster, lab, monkeypatch, capsys):
     gift_recovery.main(['reconcile', operation])
     assert json.loads(capsys.readouterr().out) == 'confirmed'
     assert mints[CASH[0]].count == 2 and mints[RED[0]].count == 0
+
+
+def test_existing_approval_blocks_timed_upgrade(batch, cluster):
+    from app.db_diagnostics import SchemaValidationError
+    from app.migrations import gifts
+    admin, _, _, engine = cluster
+    with engine.connect() as db:
+        before = db.exec_driver_sql("SELECT * FROM gift_lifecycle").all()
+    assert before
+    with pytest.raises(SchemaValidationError, match="policy review"):
+        pg.upgrade_timed_gifts(admin, 'runtime')
+    with engine.connect() as db:
+        assert pg.verify(db) == gifts.REVISION
+        assert db.exec_driver_sql("SELECT * FROM gift_lifecycle").all() == before

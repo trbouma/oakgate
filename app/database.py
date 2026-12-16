@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
-from app.migrations import bearer, gifts, provisioning, sqlite_schema, wallet_bindings
+from app.migrations import bearer, gifts, provisioning, sqlite_schema, timed_gifts, wallet_bindings
 from app.migrations.baseline import OBJECTS
 from app.db_diagnostics import diagnostic
 
@@ -106,7 +106,7 @@ class Database:
             fd = os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600)
             os.close(fd)
             self.revision = initialize_sqlite(self.path)
-        self.has_gift_storage = self.revision == gifts.REVISION
+        self.has_gift_storage = self.revision in (gifts.REVISION, timed_gifts.REVISION)
         self.has_provisioning = self.has_gift_storage or self.revision == provisioning.REVISION
         self.has_bearer_storage = self.has_provisioning or self.revision == bearer.REVISION
         self.has_bindings = self.has_bearer_storage or self.revision == wallet_bindings.REVISION

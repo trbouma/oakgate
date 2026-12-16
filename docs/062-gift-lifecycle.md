@@ -236,36 +236,66 @@ Never destroy keys as an expiry action.
 
 ## Model and implementation boundary
 
-**This proposal supersedes the earlier rule that a purchase cancels
-expiry.** The offline model in `trials/gift_lifecycle.py` and its tests
-still describe that earlier behavior. Revision 0005 prevents a return
-after acceptance and supports only redemption and return. Before live
-funding, revise the model, tests, approval terms and database constraints
-together. Preserve acceptance history when returning a partial balance.
-Distinguish claim locking from delivery and support verified exhaustion.
-Do not reinterpret existing approvals. No live worker implements this yet.
+The policy in `app/gift_lifecycle.py` applies the same deadline after a
+purchase. It tracks amounts in integer units, reserves the maximum fee
+and requires the actual fee when a fee-bearing payment settles. Uncertain
+payments keep their hold. Only verified delivery reduces an outstanding
+settlement obligation.
 
-Test an unused gift, one sat spent with all Clear remaining, partial
-spending in both assets, complete exhaustion and a claim racing the
-deadline. Include a delayed purchase, an interrupted multi-asset sweep
-and a failed personal-card rewrite. In every case account separately
-for spent amounts, fees, personal deliveries, donor returns and unresolved
-value. No unit may be delivered twice.
+PostgreSQL revision `0006_timed_gifts` supports these decisions in
+`app/gift_decisions.py`. It records a single destination and an encrypted
+breakdown of amounts owed and receipts. A worker can recover the balance
+still owed after partial delivery. The claim lock can precede acceptance
+evidence. An exhausted gift closes without a destination. The database
+continues to classify the underlying bearer wallet as pending and unbound.
 
-## Work toward a pilot
+The migration is explicit and PostgreSQL-only. The application still
+recognizes 0005. Stop writers and verify a restorable backup before the
+offline `upgrade-timed-gifts` command. It refuses to migrate if any prior
+approval exists. This keeps earlier terms intact. Existing unfunded drafts
+and the optional NFC issuance table are preserved. Recheck runtime grants,
+binding counts and issued cards before restarting. No writer permissions
+are added. SQLite remains at 0005 for existing offline trials.
 
-- Start with the offline decision tests in `tests/test_gift_lifecycle.py`.
-  These model policy only. They exercise no database locking or transfers.
-- Revision 0004 covers preparation. Design additive lifecycle, reservation,
-  disposition and transfer records with restricted grants before activating
-  unbound wallets. Rehearse concurrent claims, checkout and expiry with
-  separate PostgreSQL sessions and restore from backup.
-- The current adapter in `app/wallets.py` passes a nonce and fee quote to
-  `send_ecash_transfer`. Its `send_clear_transfer` call specifies mint and
-  unit without a caller nonce. Neither call alone proves safe retries.
-  Verify transferability, fees, exact-balance sweeps, independent delivery
-  evidence and recovery after lost responses on controlled test assets.
-  Extend Acorn if required. Never infer settlement from a successful send.
-- Exercise worker outages, two workers, stale leases, destination changes,
-  failed and delayed payments, partial delivery, late deposits and repeated
-  retirement. Keep live funding disabled until recovery is demonstrated.
+## Rehearsing before checkout
+
+With local PostgreSQL tools on PATH and the sibling Acorn mint fixtures,
+run the isolated checks from the repository root.
+
+~~~sh
+.venv/bin/python -B -m pytest -p no:cacheprovider -q \\
+  tests/test_gift_lifecycle.py trials/test_timed_gifts.py \\
+  trials/test_gift_nfc.py trials/test_postgres_funding.py \\
+  trials/test_gift_settlement.py trials/test_joint_gift_restore.py
+~~~
+
+One test funds a synthetic gift with 5 sats and 8 credits from each of
+two mints. A simulated merchant receives 3 credits from the first mint.
+At expiry the donor receives 5 and 8 credits respectively, plus 1 sat
+after 4 sats of simulated sweep fees. The trial loses mint replies,
+recovers each delivery by reference and checks independent balances
+before retirement. No physical card, production relay or real funds
+participate.
+
+## What remains before a live POS purchase
+
+- **Issuance.** Bind a fresh phone read and a one-use approval to the
+  exact terms and generation. The internal card comparison alone cannot
+  establish freshness. Connect the restricted funding and activation
+  services and verify every receipt before enabling checkout.
+- **Checkout.** The POS Android reader currently accepts personal-card
+  records only. Route gift records separately for payments. Authenticate
+  the terminal, bind the merchant receipt, asset, amount and fee limit
+  to one reservation, dispatch through Acorn and reconcile the actual
+  outcome. Never route gift credentials into login or proof sharing.
+- **Settlement.** Connect the expiry scheduler, approved per-keyset
+  transfer intents, recovery journals and delivery evidence to the
+  decision transactions. The caller still supplies verified fees,
+  inventory and final settlement evidence. Test stopped workers, late
+  payments and restoration on the target PostgreSQL version.
+- **Personal redemption.** Authenticate the destination and consume a
+  fresh card challenge in the claim transaction. Exercise interruption
+  during the optional personal-card rewrite separately.
+
+The live pilot remains limited to preparing and verifying inactive cards.
+Installing 0006 alone neither funds a gift nor authorizes POS payments.

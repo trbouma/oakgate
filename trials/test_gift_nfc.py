@@ -26,8 +26,12 @@ ORIGIN = 'https://oakgate.safebox.dev'
 PLAN = [dict(asset='cash', amount=5), dict(asset='clear', mint='https://red.invalid', unit='credit', amount=8)]
 
 
-def test_inactive_issuance(cluster, tmp_path, monkeypatch):
-    _, runtime, _, engine = cluster
+@pytest.mark.parametrize('revision', [5, 6])
+def test_inactive_issuance(cluster, tmp_path, monkeypatch, revision):
+    from app import postgres_migrations as pg
+    admin, runtime, _, engine = cluster
+    if revision == 6:
+        pg.upgrade_timed_gifts(admin, 'runtime')
     store = CustodyStore(tmp_path, Fernet.generate_key(), database_url=runtime, explicit_bindings=True)
     sessions = MemoryStore()
     backend = AsyncMock()
@@ -134,6 +138,16 @@ def test_inactive_issuance(cluster, tmp_path, monkeypatch):
 
     try:
         asyncio.run(run())
+        if revision == 5:
+            # Existing cards and credentials must survive the offline upgrade unchanged.
+            def snapshot():
+                with engine.connect() as conn:
+                    return [conn.exec_driver_sql('SELECT * FROM ' + name + ' ORDER BY 1').all()
+                            for name in ('wallets', 'wallet_bindings', 'bearer_provisions',
+                                         'gift_nfc.issuance', 'nfc_cards')]
+            before = snapshot()
+            assert pg.upgrade_timed_gifts(admin, 'runtime') == {'personal': 2, 'bearer': 1}
+            assert before == snapshot()
         with closing(store.connect()) as db:
             for table in ('gift_lifecycle', 'gift_transfers', 'gift_reservations', 'nfc_cards',
                           'nfc_pairings', 'bearer_issuances', 'bearer_funding'):
