@@ -14,6 +14,23 @@ current features from future possibilities.
 
 <article class="oakgate-experience-preview" markdown>
 
+[![A general admission wristband with 20 festival credits](../assets/user-experiences/concert.svg)](concert.md)
+
+<div markdown>
+
+## The concert that gives back
+
+Jo has three credits left and the band is back for an encore. See how
+unused wristband balances could help pay for a child’s first guitar lesson.
+
+[Follow the wristband →](concert.md){ .md-button .md-button--primary }
+
+</div>
+
+</article>
+
+<article class="oakgate-experience-preview" markdown>
+
 [![A bus follows a mountain road home after an earthquake](../assets/user-experiences/bus-home.svg)](bus-home.md)
 
 <div markdown>

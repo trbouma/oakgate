@@ -1,4 +1,4 @@
-# Gift campaigns and the return of unspent balances
+# Gift campaigns and the destination of unspent balances
 
 **068 · Design proposal · No live campaigns, funding or automatic returns**
 
@@ -9,9 +9,73 @@ attended, who registered or where anyone spent the money.
 
 A **campaign** groups gifts from one funding wallet under common terms.
 Each gift still has its own Acorn, credential, deadline and settlement
-record. The [individual gift lifecycle](062-gift-lifecycle.md) decides
-what happens to each balance. Closing the campaign stops new issuance.
+record. The [individual gift lifecycle](062-gift-lifecycle.md) defines
+when a balance is eligible for settlement. A campaign could also specify
+who receives that balance. Closing the campaign stops new issuance.
 It cannot recall cards or shorten their terms.
+
+## Configurable disposition policies
+
+A **disposition policy** specifies where each asset goes if it remains
+in a gift at expiry. The original funding wallet stays on record even
+when another wallet is entitled to the remainder. The following choices
+extend the donor-return model in 062 and are proposed for campaigns only.
+
+| Choice at issuance | Destination of eligible balances | Example |
+| --- | --- | --- |
+| Return to originator (default) | Original funding wallet | Unused earthquake relief goes back to the agency. |
+| Donate to charity | Verified charity wallet or its agreed payout route | Festival wristbands support a local music fund. |
+| Community reinvestment | Designated community treasury | Market credits replenish a neighbourhood fund. |
+| Program replenishment | Dedicated program wallet | A school reuses the balance for next term’s meals. |
+
+### Agree before issuing
+
+1. Record the funding wallet, selected policy, beneficiary name and stable
+   destination for Cash and each exact Clear mint and unit. Verify control
+   and asset acceptance. Use the donor default for ordinary gifts. Reject
+   an incomplete designated route rather than silently substituting the donor.
+2. Select a duration from activation or one fixed campaign deadline.
+   Store the exact instant and display the local date, time and time zone.
+   Refuse activation at or after the deadline. Late arrivals at an event
+   get the same cutoff as early arrivals.
+3. Show the terms before ticket purchase or acceptance and again at
+   handoff. Include redemption rights, fees, who receives the remainder
+   and how credits will be settled. Bind a versioned copy of those terms
+   to each funding approval. A change requires a new version for future
+   gifts. Organizers cannot redirect existing gifts, even after expiry.
+
+### Settle once, confirm receipt
+
+At the deadline stop new spending and claims. Honor a redemption locked
+before expiry, even if delivery is still pending. Resolve any payment
+already in flight before calculating the residual. A fully spent gift
+contributes zero. A partially spent gift contributes only its remainder.
+
+For each eligible asset, persist the destination and a stable transfer
+reference before dispatch. Reconcile the original attempt after an
+interruption. Hold an unavailable destination, uncertain payment or
+failed conversion for review. Never redirect, count it as delivered or
+resend merely because the deadline passed. Keep the obligation open until
+the intended beneficiary’s receipt is verified.
+
+### The concert that gives back
+
+[Follow Jo’s wristband from admission to the encore](user-experiences/concert.md).
+
+A sponsor funds 20 credits on each of 20,000 general admission bands.
+At a common 11 pm cutoff, 400,000 issued credits less 340,000 spent
+leaves 60,000 eligible credits, assuming no redemptions, pending payments
+or fees charged to the gifts. If attendees instead redeemed 5,000 of
+those credits before expiry, only 55,000 would qualify.
+
+A charity might accept those exact credits directly. In the concert
+example the issuer instead agrees to pay the fund $1 per eligible credit,
+with the sponsor covering fees. Record the rate, currency, fee payer,
+issuer and payout destination in advance. Reconcile credits received by
+the issuer separately from the charity’s dollar receipt. Count **$60,000
+donated** only once the fund confirms that payout. The dollar settlement
+is an external agreement. OakGate cannot infer a conversion rate from a
+Clear unit or a successful transfer to the issuer.
 
 ## Earthquake relief in the first 30 days
 
@@ -96,8 +160,8 @@ a working copy of the credential.
 Show the exact expiry date, time and time zone at handoff and at balance
 inquiry. Explain that the bearer can spend before expiry or secure a
 transfer to a personal wallet to keep the remainder. Otherwise, after
-pending transactions settle, the unspent Cash and Clear credits return
-to the donor.
+pending transactions settle, the unspent Cash and Clear credits go
+to the beneficiary disclosed at issuance.
 
 These limits can make repeated resale less attractive. People can still
 pass on, sell or copy a card before expiry, including for illicit use.
@@ -105,6 +169,8 @@ Campaign organizers should not promise that expiry prevents such use or
 that only the intended recipient can spend the gift.
 
 ## What comes back to the donor?
+
+This example uses the default return-to-originator policy.
 
 Suppose every card carries 100 sats and 10 ImagineIF Credits from the
 same Clear mint and unit. Each card expires 30 days after activation.
@@ -137,9 +203,9 @@ Registration alone leaves the deadline intact.
 
 1. **Set the terms.** Record the donor's stable funding wallet, campaign
    name, card count, Cash in sats, each Clear mint URL and exact unit,
-   amounts per card, fee limits and fixed term. Show the total
+   amounts per card, fee limits, deadline rule and disposition policy. Show the total
    commitment and fees by asset. Require an expiry for every card.
-   Do not offer a returnable asset without a viable return route.
+   Check a viable settlement route for every asset.
 2. **Issue individually.** Give each planned gift a stable campaign slot
    and retry key. Resuming an interrupted batch must reuse that slot.
    A prepared or written card does not count as funded. Require a fresh
@@ -147,17 +213,15 @@ Registration alone leaves the deadline intact.
    current credential generation. A previous read-back may describe a
    card that has since been reused.
 3. **Activate and hand over.** Confirm every funding leg before activation.
-   Freeze each gift's terms and calculate its own deadline. Print the
-   amounts, deadline with time zone, return rule and copy risk for
-   the bearer. Cards activated on different days can expire on different
-   days. Give out only cards confirmed ready.
-4. **Spend, redeem or return.** Earlier purchases never cancel expiry.
+   Apply the approved deadline rule. Print the amounts, expiry with
+   time zone, redemption rights, beneficiary and copy risk for the bearer. Give out only cards confirmed ready.
+4. **Spend, redeem or settle.** Earlier purchases never cancel expiry.
    At the deadline block new spending and claims. Honor any redemption
    already locked to a personal wallet. Otherwise resolve outstanding
-   debits and return every remaining asset, including partially spent
-   balances. Hold uncertain amounts for review.
-5. **Reconcile and reuse.** Return eligible assets to the recorded funding
-   wallet only. Track gross amounts, fees, confirmed net receipts and
+   debits and apply the approved policy to each remaining asset,
+   including partially spent balances. Hold uncertain amounts for review.
+5. **Reconcile and reuse.** Send eligible assets only to their recorded
+   destinations. Track gross amounts, fees, confirmed net receipts and
    unresolved amounts separately. If Cash arrives while Clear is delayed,
    retry only a proven unsent leg. Retire the source once independently
    verified empty and settled. Preserve evidence for recovery.
@@ -177,10 +241,11 @@ and reconcile transfers. Donors need their own issuance and settlement
 receipts. Individual post-handoff monitoring is deferred.
 
 A future campaign summary could show totals issued, spent, redeemed,
-pending reconciliation and returned, along with fees. Report Cash in
+pending reconciliation, returned to donors and delivered to other
+beneficiaries, along with fees. Report Cash in
 sats and each Clear mint and unit separately. Count gift issuances
 independently of physical card reuse. A single gift can
-be partially spent and then redeemed or returned. Never subtract a
+be partially spent and then redeemed or settled at expiry. Never subtract a
 whole gift from outstanding value merely because someone used it once.
 
 Do not provide a list of recipients, per-card activity, remaining bearer
@@ -192,7 +257,7 @@ activity by comparing totals. A donor cannot initiate a recall.
 
 A physical card can serve many campaigns. Its holder decides whether to
 overwrite it. Replacing the NFC records neither cancels the old gift nor
-proves all copies are gone. At expiry the unswept remainder returns
+proves all copies are gone. At expiry the unswept remainder settles
 under the original terms, regardless of the last tap or purchase. Never
 count an overwrite as recovered value. [Dormancy](062-gift-lifecycle.md#dormancy-and-bearer-rights)
 does not change the deadline or create a separate return right.
@@ -200,6 +265,14 @@ does not change the deadline or create a separate return right.
 ## Delivery boundary
 
 The [Android pilot](067-android-gift-nfc.md) prepares and verifies inactive,
-unfunded cards. Campaign budgets, batch issuance, pre-funding checks,
-live settlement workers and donor reporting are future work. The example
-above is a design exercise, not a production capacity or return estimate.
+unfunded cards. [Individual activation](069-gift-activation.md) and
+[POS payments](070-pos-gift-payments.md) have passed isolated tests.
+The current activation pilot uses durations from activation. Campaign
+budgets, batch issuance, common event cutoffs, alternative beneficiaries,
+automatic expiry settlement and aggregate reporting remain proposals.
+
+Before enabling new policies, test simultaneous expiry and redemption,
+an interrupted concession payment, beneficiary changes after issuance,
+an unsupported Clear unit, a failed charity payout and recovery after a
+duplicate settlement notification. Verify that existing donor-return
+gifts keep their original terms and each confirmed payment counts once.

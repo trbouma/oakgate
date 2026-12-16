@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" role="img" aria-labelledby="title desc">
+  <title id="title">General admission · 20 festival credits</title>
+  <desc id="desc">A wristband under stage lights. Seventeen of twenty credits went to concessions. Three are set aside for the music fund.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#171739"/><stop offset="1" stop-color="#7242a1"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#ffe0b7" stop-opacity=".55"/><stop offset="1" stop-color="#ff93dc" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="holes" width="35" height="35" patternUnits="userSpaceOnUse">
+      <circle cx="17" cy="17" r="7" fill="#251c44"/>
+    </pattern>
+    <g id="star" fill="#ffdd94"><path d="M0-12 3-3 12 0 3 3 0 12-3 3-12 0-3-3Z"/></g>
+  </defs>
+  <rect width="960" height="410" rx="22" fill="#171739"/>
+  <rect width="960" height="265" rx="22" fill="url(#sky)"/>
+  <path d="M80 0H108L470 265H200ZM360 0H385L300 265H20ZM600 0H625L940 265H670ZM860 0H885L720 265H430Z" fill="url(#beam)"/>
+  <use href="#star" x="167" y="73"/><use href="#star" x="698" y="47"/><use href="#star" x="840" y="192"/><use href="#star" x="380" y="53"/>
+  <g font-family="Verdana, sans-serif" font-weight="bold">
+    <g transform="rotate(-5 480 134)">
+      <rect x="46" y="94" width="868" height="94" rx="42" fill="#171739" opacity=".5"/>
+      <rect x="46" y="85" width="868" height="94" rx="42" fill="#ffba81"/>
+      <rect x="78" y="107" width="135" height="40" fill="url(#holes)"/>
+      <rect x="227" y="62" width="509" height="140" rx="27" fill="#9cf6d6" stroke="#231c46" stroke-width="6"/>
+      <text x="260" y="116" fill="#232148" font-size="23" letter-spacing="4">GENERAL ADMISSION</text>
+      <text x="259" y="170" fill="#232148" font-size="44">20 CREDITS</text>
+      <path d="M639 137q10 13 0 26m14-34q16 21 0 42m14-50q23 29 0 58" fill="none" stroke="#232148" stroke-width="6" stroke-linecap="round"/>
+      <path d="M799 149V108L850 97V138" fill="none" stroke="#231c46" stroke-width="9"/>
+      <ellipse cx="787" cy="149" rx="16" ry="12" fill="#231c46"/><ellipse cx="838" cy="138" rx="16" ry="12" fill="#231c46"/>
+    </g>
+    <path d="M0 238Q120 271 323 250T710 237T960 217V280H0Z" fill="#171739"/>
+    <path d="M60 296H774" stroke="#9cf6d6" stroke-width="26"/>
+    <path d="M774 296H900" stroke="#ffba81" stroke-width="26"/>
+    <path d="M774 281V311" stroke="#171739" stroke-width="5"/>
+    <text x="60" y="362" fill="#9cf6d6" font-size="32">17 · Concessions</text>
+    <text x="900" y="362" text-anchor="end" fill="#ffba81" font-size="32">3 · Music fund</text>
+  </g>
+</svg>

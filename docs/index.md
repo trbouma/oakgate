@@ -134,6 +134,10 @@ OakGate adds a managed experience around Acorn's capabilities. Safebox Web repre
 
 </div>
 
+## A gift you can tap to spend
+
+How could someone pay without a phone or account? [Follow a time-limited gift card](gift-cards.md) from a community group to a shop counter and see which parts are in pilot testing.
+
 ## Start with what works today
 
 [Do I need an app to use OakGate?](using-oakgate.md)
