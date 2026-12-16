@@ -12,6 +12,11 @@ final class GiftRequest {
     final long expires;
     private final byte[] expected;
     private volatile boolean cancelled;
+    private boolean wrote;
+
+    boolean wroteCard() { return wrote; }
+    private volatile byte[] pendingOverwrite;
+    private volatile boolean approved;
 
     private GiftRequest(String id, boolean write, long expires, byte[] bytes) {
         this.id = id;
@@ -44,23 +49,54 @@ final class GiftRequest {
     interface Card {
         // Empty array means a blank tag. Null means unexpected data.
         byte[] read() throws Exception;
+        // Local fingerprint of the tag ID and full NDEF message from the last read.
+        byte[] fingerprint();
         boolean writable();
         boolean fits(byte[] bytes);
         void write(byte[] bytes) throws Exception;
     }
 
+    boolean confirmOverwrite(long now) {
+        if (!write || !valid(now) || pendingOverwrite == null || approved) return false;
+        approved = true;
+        return true;
+    }
+
     String transact(Card card, java.util.function.LongSupplier clock) throws Exception {
         if (!valid(clock.getAsLong())) return "cancelled";
+        wrote = false;
         byte[] bytes = card.read();
-        if (bytes == null) return "occupied";
-        if (bytes.length == 0 && write) {
-            if (!card.writable()) return "locked";
-            if (!card.fits(expected.clone())) return "small";
-            if (!valid(clock.getAsLong())) return "cancelled";
-            card.write(expected.clone());
-            bytes = card.read();
+        if (!valid(clock.getAsLong())) return "cancelled";
+        if (!write) return bytes == null ? "occupied" : check(bytes);
+
+        boolean retry = pendingOverwrite != null;
+        if (retry) {
+            if (!approved) return "confirm_overwrite";
+            // Consume consent before checking the second tap, including failed attempts.
+            byte[] previous = pendingOverwrite;
+            pendingOverwrite = null;
+            approved = false;
+            if (!MessageDigest.isEqual(previous, card.fingerprint())) return "mismatch";
+        } else if (MessageDigest.isEqual(expected, bytes)) {
+            return check(bytes);
+        }
+        if (!card.writable()) return "locked";
+        if (!card.fits(expected.clone())) return "small";
+        if (!retry && (bytes == null || bytes.length > 0)) {
+            byte[] fingerprint = card.fingerprint();
+            if (fingerprint == null) return "occupied";
+            pendingOverwrite = fingerprint.clone();
+            return "confirm_overwrite";
         }
         if (!valid(clock.getAsLong())) return "cancelled";
+        card.write(expected.clone());
+        wrote = true;
+        bytes = card.read();
+        if (!valid(clock.getAsLong())) return "cancelled";
+        return check(bytes);
+    }
+
+    private String check(byte[] bytes) throws Exception {
         if (!credential(bytes) || !MessageDigest.isEqual(expected,
                 write ? bytes : MessageDigest.getInstance("SHA-256").digest(bytes))) return "mismatch";
         return "gift_read:" + Base64.getEncoder().encodeToString(bytes);

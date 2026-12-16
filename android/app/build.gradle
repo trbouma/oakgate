@@ -10,8 +10,8 @@ android {
         applicationId 'dev.safebox.oakgate.pilot'
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName '0.4'
+        versionCode 6
+        versionName '0.4.2'
     }
     buildTypes {
         release {

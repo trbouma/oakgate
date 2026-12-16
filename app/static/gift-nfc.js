@@ -31,7 +31,7 @@
     $('controls').querySelectorAll('#gift-prepare,button[data-purpose],input').forEach(e => { e.disabled = value; });
   }
   function countdown(op) {
-    if (current !== op || op.launched) return;
+    if (current !== op || $('open').hidden) return;
     const left = op.launchBy - Date.now();
     if (left <= 0) return cancel('timeout');
     const seconds = Math.ceil(left / 1000);
@@ -43,6 +43,7 @@
     if (!op) return;
     current = null;
     clearTimeout(op.timer);
+    clearTimeout(op.fallback);
     clearTimeout(op.tick);
     op.article.querySelectorAll('button[data-purpose]').forEach(b => { b.hidden = false; });
     op.payload = null;
@@ -60,7 +61,7 @@
   async function receive(event) {
     if (event.data === 'oakgate-gift-v1' && $('controls').hidden) {
       $('controls').hidden = false;
-      status('Android NFC ready. Use one blank, writable NDEF card.');
+      status('Android NFC ready. Keep the card away until your phone asks for it.');
       return;
     }
     if (!current?.launched || typeof event.data !== 'string' ||
@@ -70,10 +71,11 @@
     if (!/^gift_read:[A-Za-z0-9+/]{134}==$/.test(result)) return cancel(result);
     const op = clear();
     try {
+      status('Card matched on your phone. Confirming with OakGate…');
       const reply = await post('finish', {...op.fields, payload: result.slice(10)});
       if (reply.state !== 'verified_inactive') throw new Error();
       op.article.querySelectorAll('button[data-purpose]').forEach(b => b.remove());
-      const message = 'Card verified. It remains inactive and unfunded.';
+      const message = 'OakGate confirmed this card. It remains inactive and unfunded.';
       op.article.append(document.createTextNode(message));
       $('pilot').insertBefore($('feedback'), $('controls'));
       status(message);
@@ -81,9 +83,9 @@
       status('Verification was not confirmed. Reload to check the gift before retrying.');
     } finally { lock(false); }
   }
-  async function begin(article, purpose) {
+  async function begin(article, purpose, trusted) {
     if (!port || busy) return;
-    if (purpose === 'replace' && !confirm('Invalidate the previous unfinished credential and use another blank card?')) return;
+    if (purpose === 'replace' && !confirm('Replace this gift’s unfinished credential? The previous one will stop working immediately, even if the new write fails.')) return;
     lock(true);
     const button = article.querySelector('button[data-purpose]');
     article.insertBefore($('feedback'), button);
@@ -99,21 +101,17 @@
         button.textContent = 'Verify same card';
         const replace = button.cloneNode();
         replace.dataset.purpose = 'replace';
-        replace.textContent = 'Use another blank card';
+        replace.textContent = 'Replace card';
         article.append(replace);
       }
       const launchBy = Date.now() + launchMs;
       current = {article, fields, launchBy, id: crypto.randomUUID(), payload: reply.payload,
         expires: launchBy + readerMs, timer: setTimeout(() => cancel('timeout'), launchMs + readerMs)};
       article.querySelectorAll('button[data-purpose]').forEach(b => { b.hidden = true; });
-      $('countdown').hidden = false;
-      $('open').hidden = false;
       $('launch').hidden = false;
-      status(purpose === 'verify' ? 'Open NFC to read the same card.' :
-        'Open NFC, then confirm the write on your phone. Keep the card away until prompted.');
-      countdown(current);
-      $('feedback').scrollIntoView({block: 'center', behavior: 'instant'});
-      $('open').focus({preventScroll: true});
+      if (trusted && !document.hidden && window.navigator?.userActivation?.isActive) {
+        launch(current, true);
+      } else showOpen(current);
     } catch {
       status('Could not start. Reload this page to check the gift.');
       lock(false);
@@ -121,23 +119,54 @@
   }
   $('controls').addEventListener('click', event => {
     const button = event.target.closest('button[data-purpose]');
-    if (button) begin(button.closest('article'), button.dataset.purpose);
+    if (button) begin(button.closest('article'), button.dataset.purpose, event.isTrusted);
   });
-  $('open').addEventListener('click', () => {
-    const op = current;
-    if (!op || op.launched) return;
-    if (Date.now() >= op.launchBy) return cancel('timeout');
-    op.launched = true;
+  function showOpen(op) {
+    if (current !== op || document.hidden) return;
     clearTimeout(op.tick);
-    $('countdown').hidden = true;
-    status('Wait for the OakGate NFC screen before holding the card to your phone.');
+    $('countdown').hidden = false;
+    $('open').hidden = false;
+    status('Tap Open NFC. Keep the card away until your phone prompts you.');
+    countdown(op);
+    if (current !== op) return;
+    $('feedback').scrollIntoView({block: 'center', behavior: 'instant'});
+    $('open').focus({preventScroll: true});
+  }
+  function hideOpen(op) {
+    clearTimeout(op.tick);
+    clearTimeout(op.fallback);
     $('open').hidden = true;
-    const action = op.fields.purpose === 'verify' ? 'verify_gift:' : 'write_gift:';
-    try {
-      port.postMessage(action + op.id + ':' + op.payload);
+    $('countdown').hidden = true;
+  }
+  // A successful handoff backgrounds the tab. Never reopen Android on return.
+  addEventListener('visibilitychange', () => {
+    if (document.hidden && current?.launched) hideOpen(current);
+    else if (!document.hidden && current && !current.launched) showOpen(current);
+  });
+  function launch(op, direct) {
+    if (Date.now() >= op.launchBy) return cancel('timeout');
+    hideOpen(op);
+    status('Opening OakGate NFC… Keep the card away until prompted.');
+    if (!op.launched) {
+      const action = op.fields.purpose === 'verify' ? 'verify_gift:' : 'write_gift:';
+      try { port.postMessage(action + op.id + ':' + op.payload); }
+      catch { return cancel('interrupted'); }
       op.payload = null;
+      op.launched = true;
+    }
+    // Chrome can silently ignore an intent after the asynchronous /begin.
+    // A manual retry launches only the same ID, never a second credential.
+    if (direct) op.fallback = setTimeout(() => showOpen(op), 1200);
+    try {
       location.href = 'intent://gift/' + op.id + '#Intent;scheme=oakgatereader;package=dev.safebox.oakgate.pilot.live;end';
-    } catch { cancel('interrupted'); }
+    } catch {
+      clearTimeout(op.fallback);
+      if (direct) showOpen(op);
+      else cancel('interrupted');
+    }
+  }
+  $('open').addEventListener('click', () => {
+    if (current && !$('open').hidden && !document.hidden) launch(current, false);
   });
   $('cancel').addEventListener('click', () => cancel('cancelled'));
   $('prepare').addEventListener('click', async () => {

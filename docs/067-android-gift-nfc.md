@@ -1,9 +1,9 @@
 # Write and verify an inactive gift card
 
-**067 · Phase 5C.4 · Android wallet 0.4 pilot · Disabled by default**
+**067 · Phase 5C.4 · Android wallet 0.4.2 pilot · Disabled by default**
 
 A signed-in wallet holder can prepare a gift with Cash, Clear credits or
-both, write an ordinary blank NFC card and check the result. The holder
+both, write a writable NDEF card and check the result. The holder
 keeps the card. **No money moves.** A verified card cannot pay, disclose
 a balance or record, sign in, or be claimed. Funding and activation remain
 separate work described in [061](061-android-create-gift-card.md).
@@ -19,15 +19,22 @@ writing from the page. There is no Web NFC write fallback.
    blank. Confirm the issuer and unit of each Clear credit. **Prepare gift**
    creates an unfunded, pending Acorn. The tab retains a random preparation
    request key for retry. No card credential goes into browser storage.
-2. Choose the prepared gift, then **Write card → Open NFC**. Keep the tag
-   away until you have confirmed the write on the native screen.
-3. Hold one blank, writable NDEF card against the phone through the write
-   and fresh read. Remove it when prompted. Look for **Card verified ·
-   inactive and unfunded**. Keep the card until a future activation step.
+2. Choose **Write card** on the prepared gift. OakGate tries to open the
+   Android writer directly. If the browser needs another tap, choose
+   **Open NFC** beside the gift before the countdown ends. This uses the
+   same request. Keep the card away until you confirm the native prompt.
+3. Hold one writable NDEF card against the phone. A blank card writes
+   immediately. If the card contains other data,
+   remove it and review the warning. **Overwrite existing data** replaces
+   all NDEF records and could destroy access to another wallet. Cancel if
+   unsure. To proceed, confirm and tap the same card again within the
+   original 30-second reader window. Hold it steady for the fresh read.
+   **Card written and verified on this phone** means Android read back
+   matching data. Remove the card and wait for confirmation from OakGate
+   beside the gift. The card remains inactive and unfunded.
 4. If interrupted, select **Verify same card**. This is a read-only tap.
-   To abandon an unfinished credential, explicitly confirm **Use another
-   blank card**. Replacement immediately invalidates the prior generation,
-   even if the new write fails. It never erases the old tag. Verified
+   To abandon an unfinished credential, explicitly confirm **Replace card**. Replacement immediately invalidates the prior generation,
+   even if the new write fails. Replacing a credential does not itself erase the old tag. Verified
    gifts cannot be replaced in this pilot.
 
 ## Isolation and trust
@@ -41,8 +48,12 @@ issuance, verification, NFC login and card payment paths are unchanged.
 The single NDEF MIME record is `application/vnd.oakgate.gift`. Its
 100-byte payload contains the OGG1 prefix and 96 random bytes. No keys,
 balances, identity or account identifiers are written. The native writer
-rejects unrelated data, multiple records, unsupported tags, insufficient
-capacity and locked blank tags. It never formats a tag. An exact existing
+requires separate confirmation before replacing an existing NDEF message,
+including multiple records. The second tap must match a request-local
+SHA-256 digest of the tag ID and serialized message. The digest is never
+sent to OakGate. This guards against accidental swaps, not cloning. Tags
+without a stable ID cannot use overwrite. Locked or undersized cards
+cannot be written. The writer never formats a tag. An exact existing
 match needs no rewrite. After writing, it reads from the tag again before
 returning matching bytes. A retry receives only the SHA-256 fingerprint.
 Reader cancellation and channel loss invalidate pending requests. A write
@@ -95,8 +106,7 @@ cd android
 ~~~
 
 The disposable PostgreSQL trial uses simulated wallet data. Browser tests
-simulate the port. Android unit tests simulate tag I/O. Neither APK has
-been installed for this phase. Before a live pilot, test the signed wallet
+simulate the port. Android unit tests simulate tag I/O. Test the signed wallet
 on a physical NFC phone with a disposable blank card, a locked tag, an
 occupied test tag, early removal, cancellation, same-card retry and
 replacement. Confirm the old wallet reader and POS flows still work.

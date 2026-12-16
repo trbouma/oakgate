@@ -36,7 +36,7 @@ function fixture(purpose = 'write') {
   el('gift-pilot').dataset.csrf = 'csrf-test';
   const location = {pathname:path, origin:'https://oakgate.safebox.dev'};
   const port = {postMessage: message => sent.push(message), close() {}};
-  const window = {};
+  const window = {navigator:{userActivation:{isActive:false}}};
   window.top = window;
   const context = vm.createContext({window, location, isSecureContext:true, crypto, URLSearchParams,
     document:{getElementById:el, createTextNode:text=>text}, Date: {now: () => now},
@@ -58,10 +58,10 @@ function fixture(purpose = 'write') {
     fire('message',{origin,ports:[port],data:''});
     reply('oakgate-wallet-v3');
   }
-  async function begin() {
+  async function begin(trusted = false) {
     connect();
     reply('oakgate-gift-v1');
-    el('gift-controls').events.click({target:button});
+    el('gift-controls').events.click({target:button, isTrusted:trusted});
     await new Promise(resolve=>setImmediate(resolve));
   }
   async function launch() {
@@ -69,7 +69,7 @@ function fixture(purpose = 'write') {
     el('gift-open').events.click();
     return sent.at(-1).split(':')[1];
   }
-  return {el, begin, article, button, advance, location, sent, requests, connect, reply, launch, fire};
+  return {el, document:context.document, activation:window.navigator.userActivation, begin, article, button, advance, location, sent, requests, connect, reply, launch, fire};
 }
 
 test('browser, wrong origin and earlier reader builds cannot offer writing', () => {
@@ -149,4 +149,66 @@ test('cancel clears the old timer and opening NFC preserves the native reader wi
   assert.equal(f.requests.length, 3);
   f.advance(29000);
   assert.equal(f.el('gift-launch').hidden, true);
+});
+
+for (const purpose of ['write','verify','replace']) {
+  test(purpose+' launches directly from a live gesture and accepts a result after returning', async () => {
+    const f = fixture(purpose);
+    f.activation.isActive = true;
+    await f.begin(true);
+    const [action,id] = f.sent.at(-1).split(':');
+    assert.equal(action, purpose === 'verify' ? 'verify_gift' : 'write_gift');
+    assert.ok(f.location.href.startsWith('intent://gift/'+id+'#'));
+    f.document.hidden = true;
+    f.fire('visibilitychange');
+    f.advance(16000);
+    f.document.hidden = false;
+    f.fire('visibilitychange');
+    assert.equal(f.el('gift-open').hidden, true);
+    assert.equal(f.requests.length, 1);
+    const finish = f.reply(id+':gift_read:'+payload);
+    assert.match(f.el('gift-status').textContent, /Confirming with OakGate/);
+    await finish;
+    assert.match(f.el('gift-status').textContent, /OakGate confirmed/);
+  });
+}
+
+test('silent launch failure offers a single manual intent retry with no new credential', async () => {
+  const f = fixture();
+  f.activation.isActive = true;
+  await f.begin(true);
+  const intent = f.location.href, sent = f.sent.slice();
+  assert.equal(f.el('gift-open').hidden, true);
+  f.advance(1200);
+  assert.equal(f.el('gift-open').hidden, false);
+  assert.match(f.el('gift-countdown').textContent, /^14 seconds/);
+  f.location.href = '';
+  f.el('gift-open').events.click();
+  assert.equal(f.location.href, intent);
+  assert.deepEqual(f.sent, sent);
+  assert.equal(f.requests.length, 1);
+  f.advance(15000);
+  assert.equal(f.el('gift-open').hidden, true);
+  assert.equal(f.requests.length, 1);
+});
+
+test('without a trusted active gesture, wait for the inline Open NFC tap', async () => {
+  for (const active of [false,true]) {
+    const f = fixture();
+    f.activation.isActive = active;
+    await f.begin(!active);
+    assert.equal(f.location.href, undefined);
+    assert.equal(f.el('gift-open').hidden, false);
+  }
+});
+
+test('cancelling during direct launch prevents the fallback reappearing', async () => {
+  const f = fixture();
+  f.activation.isActive = true;
+  await f.begin(true);
+  f.el('gift-cancel').events.click();
+  f.advance(1500);
+  assert.equal(f.el('gift-launch').hidden, true);
+  assert.equal(f.el('gift-open').hidden, true);
+  assert.equal(f.requests.at(-1)[0], path+'/cancel');
 });

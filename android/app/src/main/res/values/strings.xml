@@ -10,8 +10,22 @@
     <string name="connecting">Connecting to OakGate. Keep the card away until prompted.</string>
     <string name="remove">Remove the card from your phone.</string>
     <string name="record">OakGate · Record recipient\n\noakgate.safebox.dev\n\nHold the card near your phone. Review the recipient before sharing.</string>
-    <string name="gift_write">Write blank gift card</string>
-    <string name="gift_confirm">OakGate · Gift card\n\noakgate.safebox.dev\n\nWrite an inactive credential to one blank NFC card? No funds will move. Keep the card away until prompted.</string>
-    <string name="gift_hold">Hold one blank card against your phone until the write and read-back finish.</string>
+    <string name="gift_write">Write gift card</string>
+    <string name="gift_confirm">OakGate · Gift card\n\noakgate.safebox.dev\n\nWrite an inactive credential to one NFC card? Existing data requires separate confirmation. No funds will move. Keep the card away until prompted.</string>
+    <string name="gift_hold">Hold the card steady against your phone while OakGate writes and checks it.</string>
     <string name="gift_check">Hold the same gift card against your phone to verify it. No data will be written.</string>
+    <string name="gift_warning">Remove the card. It contains data.\n\nOverwriting replaces all NFC records on this card. You could lose access to a wallet or funds. Only continue if you own this card and no longer need its contents.</string>
+    <string name="gift_overwrite">Overwrite existing data</string>
+    <string name="gift_retap">Tap the same card again to overwrite it. Hold it steady until prompted to remove it.</string>
+    <string name="gift_checking">Checking the card… Hold it steady.</string>
+    <string name="gift_written">Card written and verified on this phone.</string>
+    <string name="gift_match">Card verified on this phone. No data was written.</string>
+    <string name="gift_existing">This card already matches the gift. No rewrite needed.</string>
+    <string name="gift_locked">Read-only card. Nothing was written.</string>
+    <string name="gift_small">Insufficient space. Nothing was written.</string>
+    <string name="gift_unsupported">Unsupported card. Use an NDEF card.</string>
+    <string name="gift_occupied">Other data detected. Nothing was overwritten.</string>
+    <string name="gift_mismatch">Card did not match. Check the same card before retrying.</string>
+    <string name="gift_unconfirmed">Could not confirm the result. Verify the same card before retrying.</string>
+    <string name="gift_remove">%1$s\n\nRemove the card now.</string>
 </resources>

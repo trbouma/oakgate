@@ -14,6 +14,8 @@ public class GiftTest {
 
     static class Card implements GiftRequest.Card {
         int writes;
+        byte[] fingerprint;
+        public byte[] fingerprint() { return fingerprint; }
         byte[] value = new byte[0];
         boolean writable = true, fits = true;
         public byte[] read() { return value; }
@@ -47,7 +49,9 @@ public class GiftTest {
         GiftRequest r = start("write_gift");
         Card card = new Card();
         assertEquals("gift_read:" + PAYLOAD, r.transact(card, () -> 3));
+        assertTrue(r.wroteCard());
         assertEquals("gift_read:" + PAYLOAD, r.transact(card, () -> 3));
+        assertFalse(r.wroteCard());
         assertEquals(1, card.writes);
         Card bad = new Card() {
             public void write(byte[] bytes) { value = new byte[100]; }
@@ -56,13 +60,13 @@ public class GiftTest {
         assertNull(bridge.claimGift(ID, 4));
     }
 
-    @Test public void refuseOtherDataAndUnsafeTags() throws Exception {
+    @Test public void refuseUnidentifiableDataAndUnsafeTags() throws Exception {
         GiftRequest r = start("write_gift");
         Card c = new Card();
         c.value = null;
         assertEquals("occupied", r.transact(c, () -> 2));
         c.value = new byte[100];
-        assertEquals("mismatch", r.transact(c, () -> 2));
+        assertEquals("occupied", r.transact(c, () -> 2));
         c.value = new byte[0];
         c.writable = false;
         assertEquals("locked", r.transact(c, () -> 2));
@@ -78,6 +82,7 @@ public class GiftTest {
         assertEquals("mismatch", r.transact(c, () -> 3));
         c.value = Base64.getDecoder().decode(PAYLOAD);
         assertEquals("gift_read:" + PAYLOAD, r.transact(c, () -> 3));
+        assertFalse(r.wroteCard());
         assertEquals(0, c.writes);
     }
 
@@ -92,5 +97,70 @@ public class GiftTest {
         assertEquals("cancelled", r.transact(c, () -> 30001));
         bridge.receive("cancel:" + ID, 4);
         assertFalse(r.valid(5));
+    }
+
+    private Card occupied() {
+        Card c = new Card();
+        c.value = null;
+        c.fingerprint = new byte[]{10, 20};
+        return c;
+    }
+
+    @Test public void overwriteRequiresConfirmationAndFreshReadBack() throws Exception {
+        GiftRequest r = start("write_gift");
+        Card c = occupied();
+        assertFalse(r.confirmOverwrite(2));
+        assertEquals("confirm_overwrite", r.transact(c, () -> 3));
+        assertEquals("confirm_overwrite", r.transact(c, () -> 4));
+        assertEquals(0, c.writes);
+        assertTrue(r.confirmOverwrite(5));
+        assertFalse(r.confirmOverwrite(6));
+        assertEquals("gift_read:" + PAYLOAD, r.transact(c, () -> 7));
+        assertTrue(r.wroteCard());
+        assertEquals(1, c.writes);
+        assertFalse(r.confirmOverwrite(8));
+    }
+
+    @Test public void changedCardOrContentsConsumesApproval() throws Exception {
+        for (byte[] other : new byte[][]{null, {11, 20}, {10, 21}}) {
+            GiftRequest r = start("write_gift");
+            Card c = occupied();
+            assertEquals("confirm_overwrite", r.transact(c, () -> 3));
+            assertTrue(r.confirmOverwrite(4));
+            c.fingerprint = other;
+            assertEquals("mismatch", r.transact(c, () -> 5));
+            c.fingerprint = occupied().fingerprint;
+            assertEquals("confirm_overwrite", r.transact(c, () -> 6));
+            assertEquals(0, c.writes);
+        }
+    }
+
+    @Test public void occupiedVerifyAndExpiredOrCancelledWritesAreReadOnly() throws Exception {
+        Card c = occupied();
+        GiftRequest r = start("verify_gift");
+        assertEquals("occupied", r.transact(c, () -> 2));
+        assertFalse(r.confirmOverwrite(3));
+        for (boolean cancel : new boolean[]{true,false}) {
+            r = start("write_gift");
+            assertEquals("confirm_overwrite", r.transact(c, () -> 2));
+            assertTrue(r.confirmOverwrite(3));
+            if (cancel) r.cancel();
+            assertEquals("cancelled", r.transact(c, () -> cancel ? 4 : 30001));
+        }
+        assertEquals(0, c.writes);
+    }
+
+    @Test public void recheckCapacityAndLockOnSecondTap() throws Exception {
+        for (boolean locked : new boolean[]{true,false}) {
+            GiftRequest r = start("write_gift");
+            Card c = occupied();
+            c.value = new byte[100];
+            assertEquals("confirm_overwrite", r.transact(c, () -> 2));
+            assertTrue(r.confirmOverwrite(3));
+            c.writable = !locked;
+            c.fits = locked;
+            assertEquals(locked ? "locked" : "small", r.transact(c, () -> 4));
+            assertEquals(0, c.writes);
+        }
     }
 }

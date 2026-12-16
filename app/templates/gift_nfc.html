@@ -30,7 +30,7 @@
       {% if gift.verified %}<p>Card verified · inactive and unfunded</p>
       {% elif gift.generation %}
       <button type="button" data-purpose="verify" class="primary-action nfc-action">Verify same card</button>
-      <button type="button" data-purpose="replace" class="secondary-action nfc-action">Use another blank card</button>
+      <button type="button" data-purpose="replace" class="secondary-action nfc-action">Replace card</button>
       {% else %}
       <button type="button" data-purpose="write" class="primary-action nfc-action">Write card</button>
       {% endif %}
@@ -40,5 +40,5 @@
   <a href="/account/cards">Back to NFC cards</a>
 </section>
 <script defer src="/static/wallet-nfc.js?v=3"></script>
-<script defer src="/static/gift-nfc.js?v=2"></script>
+<script defer src="/static/gift-nfc.js?v=3"></script>
 {% endblock %}
