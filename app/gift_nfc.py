@@ -1,4 +1,4 @@
-"""Opt-in, inactive gift credentials. No POS pairing, activation or funding."""
+"""Android gift issuance with separately gated funding and activation."""
 import base64
 from contextlib import closing
 from hashlib import sha256
@@ -49,25 +49,28 @@ async def _session(request):
     return session, account
 
 
-def _list(service, account):
+def _list(service, account, funding=False):
     with closing(service.store.connect()) as db:
-        rows = db.execute("""SELECT p.id, i.generation, i.verified_at
+        rows = db.execute("""SELECT p.id, i.generation, i.verified_at, l.return_days, l.deadline
             FROM bearer_provisions p LEFT JOIN gift_nfc.issuance i ON i.provision=p.id
+            LEFT JOIN gift_lifecycle l ON l.provision=p.id
             WHERE p.funder=? AND p.initialized_at IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM gift_lifecycle l WHERE l.provision=p.id)
-            ORDER BY p.created_at DESC,p.id""", (account,))
+            AND (l.provision IS NULL OR (? AND l.disposition IS NULL))
+            ORDER BY p.created_at DESC,p.id""", (account, funding))
         return [dict(id=row['id'], generation=row['generation'] or 0,
                      verified=row['verified_at'] is not None,
+                     days=row['return_days'], deadline=row['deadline'],
                      assets=_draft(service, db, account, row['id'])[1]) for row in rows]
 
 
 @router.get('')
 async def page(request: Request):
     session, account = await _session(request)
-    gifts = await run_in_threadpool(_list, request.app.state.gift_provisioning, account)
+    funding = request.app.state.gift_funding_enabled
+    gifts = await run_in_threadpool(_list, request.app.state.gift_provisioning, account, funding)
     limits = parse_plan(os.environ['OAKGATE_GIFT_LIMITS'])
     return request.app.state.templates.TemplateResponse(request=request, name='gift_nfc.html',
-        context={**session, 'active_page': 'preferences', 'gifts': gifts, 'limits': limits})
+        context={**session, 'active_page': 'preferences', 'gifts': gifts, 'limits': limits, 'funding': funding})
 
 
 @router.post('/prepare')
@@ -138,10 +141,15 @@ def _transact(service, account, session_id, action, form):
 
 @router.post('/{action}')
 async def command(request: Request, action: str):
-    require(action in ('begin', 'finish', 'cancel'), 404)
+    funding = action in ('review', 'fund') and request.app.state.gift_funding_enabled
+    require(funding or action in ('begin', 'finish', 'cancel'), 404)
     session, account = await _session(request)
     require(request.headers.get('origin') == request.app.state.settings.origin, 403)
     form = await checked_form(request, session, max_bytes=2048)
+    if funding:
+        from app import gift_activation
+        return await gift_activation.command(request.app.state.gift_provisioning, request.app.state.store,
+            account, request.cookies[cookie_name(request, 'session')], action, form)
     fields = {'csrf', 'gift', 'generation', 'purpose'}
     if action != 'begin':
         fields.add('token')

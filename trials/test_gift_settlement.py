@@ -47,8 +47,10 @@ def lab(tmp_path, monkeypatch, request):
     state = {role: dict(proofs=[], info={}, history=[]) for role in wallets.material}
     original = wallets.wallet
 
-    def reopen(role):
-        w = original(wallets.material[role])
+    original_payer = wallets.gift_payer
+
+    def reopen(role, factory=original):
+        w = factory(wallets.material[role])
         data = state[role]
 
         def reload_cash():
@@ -58,6 +60,7 @@ def lab(tmp_path, monkeypatch, request):
 
         reload_cash()
         w._load_proofs = AsyncMock(side_effect=reload_cash)
+        w.load_data = AsyncMock(side_effect=lambda **kw: reload_cash())
         w.write_proofs = AsyncMock(side_effect=lambda: data.update(proofs=list(w.proofs)))
         w.add_proofs_obj = AsyncMock(side_effect=lambda proofs, **kw: data['proofs'].extend(proofs))
         w.get_wallet_info = AsyncMock(side_effect=lambda label, **kw: data['info'].get(label))
@@ -73,6 +76,11 @@ def lab(tmp_path, monkeypatch, request):
         return w
 
     monkeypatch.setattr(wallets, 'open', reopen)
+
+    def payer(material):
+        assert material == wallets.material['gift']
+        return reopen('gift', original_payer)
+    monkeypatch.setattr(wallets, 'gift_payer', payer)
     def journal():
         return TransferJournal(path, key)
 
@@ -297,7 +305,7 @@ def test_mixed_gift_requires_restore_on_every_mint(lab):
     asyncio.run(run())
 
 
-async def approved_batch(lab, tmp_path, assets, *, key=None, save=True):
+async def approved_batch(lab, tmp_path, assets, *, key=None, save=True, account='a' * 64):
     from contextlib import closing
     import json
     import time
@@ -311,7 +319,6 @@ async def approved_batch(lab, tmp_path, assets, *, key=None, save=True):
     await seed(wallets, mints, assets)
     key = key or Fernet.generate_key()
     store = CustodyStore(tmp_path, key)
-    account = 'a' * 64
     store.insert(account, wallets.material['giver'], 'active')
     for phase in ('bindings', 'bearer_storage', 'provisions', 'gift_storage'):
         db_migrations.upgrade(store.path, tmp_path / phase, **{phase: True})

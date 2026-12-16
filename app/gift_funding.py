@@ -2,7 +2,7 @@
 
 The caller must supply the trusted initialized provision and Acorns opened
 by AcornBackend, serialize spending and preserve the original approved plan.
-Only the isolated settlement trial calls these methods.
+The optional Android funding flow and isolated trials use these methods.
 """
 from contextlib import closing
 from dataclasses import dataclass

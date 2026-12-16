@@ -148,10 +148,14 @@
     reader.onreading=event=>{
       if(nfcController!==controller || !current || current.request_key!==requestKey || receiptState!=='pending' || nfcAttemptKey===requestKey)return;
       const records=event.message?.records, record=records?.[0]; stopNFC();
-      if(records?.length!==1 || record.recordType!=='mime' || record.mediaType!=='application/vnd.oakgate.card' || !record.data || record.data.byteLength<100 || record.data.byteLength>400){
+      if(records?.length!==1 || record.recordType!=='mime' || !['application/vnd.oakgate.card','application/vnd.oakgate.gift'].includes(record.mediaType) || !record.data || record.data.byteLength<100 || record.data.byteLength>400){
         $('pay-nfc-status').textContent='This is not an OakGate payment card.';return;
       }
       const bytes=new Uint8Array(record.data.buffer,record.data.byteOffset,record.data.byteLength);
+      if(record.mediaType==='application/vnd.oakgate.gift' &&
+         (bytes.length!==100 || String.fromCharCode(...bytes.slice(0,4))!=='OGG1')){
+        $('pay-nfc-status').textContent='This is not an OakGate payment card.';return;
+      }
       const payload=btoa(String.fromCharCode(...bytes));
       nfcAttemptKey=requestKey; nfcBusy=true; $('pay-nfc').hidden=true; $('receipt-code').hidden=true;
       work(async()=>{

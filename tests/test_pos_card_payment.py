@@ -30,7 +30,9 @@ def payment(cards, monkeypatch):
     return request, actor, payload, sender, store, issued
 
 
-def test_receipt_bound_one_shot_and_concurrent_retry(payment):
+@pytest.mark.parametrize("gift_enabled", [False, True])
+def test_receipt_bound_one_shot_and_concurrent_retry(payment, gift_enabled):
+    payment[0].app.state.gift_pos_enabled = gift_enabled
     async def run():
         request, actor, payload, sender, *_ = payment
         results = await asyncio.gather(pay(request, actor, payload), pay(request, actor, payload))

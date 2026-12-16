@@ -214,6 +214,11 @@ class SendService:
         record = self.wallets.store.get(owner)
         if not record or record['status'] != 'active':
             raise PaymentInputError('Connect an Acorn first.')
+        payment = await self.review_code(record['material'], code, owner=owner)
+        return self.save_prepared(payment)
+
+    async def review_code(self, material, code, *, owner=None):
+        # Review only. Creating a normal payment still requires an active owner.
         payment = {'id': secrets.token_urlsafe(24), 'owner': owner, 'comment': '', 'expires': time.time()+300}
         if code.lower().startswith('lightning:'):
             code = code[10:]
@@ -227,7 +232,7 @@ class SendService:
                 address='Scanned cash invoice', expires=min(payment['expires'], decoded.date+decoded.expiry))
         else:
             try:
-                review = await self.wallets.backend.inspect_clear_request(record['material'], code)
+                review = await self.wallets.backend.inspect_clear_request(material, code)
             except ValueError as exc:
                 # Translate known Acorn validation outcomes without exposing provider text.
                 reason = str(exc)
@@ -249,14 +254,14 @@ class SendService:
             if review.get('single_use'):
                 identity = [review['recipient_pubkey'], review.get('payment_request_id') or code]
                 payment['request_key'] = 'clear:' + hashlib.sha256(json.dumps(identity).encode()).hexdigest()
-            assets = await self.clear_assets(owner)
+            assets = await self.clear_assets(owner) if owner is not None else []
             label = next((a for a in assets if a['mint'].rstrip('/') == review['mint'].rstrip('/') and a['unit'] == review['unit']), {})
             payment.update(route='clear-request', request=code, review=review,
                 amount=review['requested_amount'], mint=review['mint'], unit=review['unit'],
                 address=review['recipient_pubkey'], display_name=label.get('display_name', review['unit']),
                 display_unit=label.get('display_unit', review['unit']),
                 proof_amount=review['proof_amount'], receiver_input_fee=review['receiver_input_fee'])
-        return self.save_prepared(payment)
+        return payment
 
     def local_directory(self, name):
         name, pubkey, relay = self.receiver.wallet_destination(name)

@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 final class Bridge {
     static final String HOME = "https://pos.oakgate.safebox.dev";
     static final String MIME = "application/vnd.oakgate.card";
+    static final String GIFT_MIME = "application/vnd.oakgate.gift";
     static final Bridge INSTANCE = new Bridge();
     static final int TIMEOUT = 30_000;
     private Consumer<String> port;
@@ -55,6 +56,12 @@ final class Bridge {
         boolean valid(long now) { return !cancelled && now < expires; }
 
         String verify(int count, boolean mime, byte[] type, byte[] raw) {
+            if (purpose.equals("payment") && Arrays.equals(type, GIFT_MIME.getBytes(StandardCharsets.US_ASCII))) {
+                if (count != 1 || !mime
+                        || raw.length != 100 || raw[0]!='O' || raw[1]!='G' || raw[2]!='G' || raw[3]!='1')
+                    return "mismatch";
+                return "payment:" + Base64.getEncoder().encodeToString(raw);
+            }
             if (write || count != 1 || !mime || !Arrays.equals(type, MIME.getBytes(StandardCharsets.US_ASCII))
                     || raw.length < 100 || raw.length > 400) return "mismatch";
             if (purpose.equals("verify") && !Arrays.equals(raw, payload)) return "mismatch";

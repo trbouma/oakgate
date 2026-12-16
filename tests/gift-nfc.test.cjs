@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const payload = Buffer.concat([Buffer.from('OGG1'), Buffer.alloc(96, 17)]).toString('base64');
 const path = '/account/cards/gifts';
 
-function fixture(purpose = 'write') {
+function fixture(purpose = 'write', approve = true) {
   const nodes = {}, listeners = {}, sent = [], requests = [];
   let now = 0, serial = 0;
   const timers = new Map();
@@ -30,22 +30,26 @@ function fixture(purpose = 'write') {
   article.dataset = {gift:'a'.repeat(32), generation:purpose === 'write' ? '0' : '1'};
   button.dataset.purpose = purpose;
   button.closest = tag => tag === 'article' ? article : button;
-  article.querySelector = () => button;
+  article.querySelector = selector => selector === '[data-days]' ? {value:'30'} : button;
+  if (purpose === 'fund') el('gift-pilot').dataset.funding = '1';
   article.querySelectorAll = () => [button];
   button.remove = () => { button.removed = true; };
   el('gift-pilot').dataset.csrf = 'csrf-test';
-  const location = {pathname:path, origin:'https://oakgate.safebox.dev'};
+  const location = {reload(){this.reloaded=true;}, pathname:path, origin:'https://oakgate.safebox.dev'};
   const port = {postMessage: message => sent.push(message), close() {}};
   const window = {navigator:{userActivation:{isActive:false}}};
   window.top = window;
   const context = vm.createContext({window, location, isSecureContext:true, crypto, URLSearchParams,
-    document:{getElementById:el, createTextNode:text=>text}, Date: {now: () => now},
+    document:{getElementById:el, createTextNode:text=>text}, Date: class extends Date {static now() {return now;}},
     setTimeout(callback, ms) { timers.set(++serial, {callback, at:now + ms}); return serial; },
-    clearTimeout(id) { timers.delete(id); }, confirm:()=>true,
+    clearTimeout(id) { timers.delete(id); }, confirm:message=>{ el('review').textContent=message; return approve; },
     addEventListener:(name, fn)=>(listeners[name]??=[]).push(fn),
     async fetch(url, options) {
       requests.push([url, Object.fromEntries(options.body)]);
       return {ok:true, async json() {
+        if (url.endsWith('/review')) return {payload:'fingerprint',token:'review',generation:1,days:30,
+          lines:[{unit:'sat',mint:'mint.invalid',amount:'10',fee:'1',debit:'11',state:'approved'}]};
+        if (url.endsWith('/fund')) return {state:'active',deadline:1920000000};
         if (url.endsWith('/begin')) return {payload, token:'one-time', generation:1};
         return {state:'verified_inactive'};
       }};
@@ -211,4 +215,30 @@ test('cancelling during direct launch prevents the fallback reappearing', async 
   assert.equal(f.el('gift-launch').hidden, true);
   assert.equal(f.el('gift-open').hidden, true);
   assert.equal(f.requests.at(-1)[0], path+'/cancel');
+});
+
+test('funding reviews the debit and uses verify only, then submits a single correlated read',async()=>{
+  const f=fixture('fund'), id=await f.launch();
+  assert.match(f.el('review').textContent,/30 days.*[\s\S]*Fee 1 · Total debit 11/);
+  assert.equal(f.sent.at(-1),'verify_gift:'+id+':fingerprint');
+  assert.deepEqual(f.requests.map(r=>r[0]),[path+'/review']);
+  await f.reply('wrong:gift_read:'+payload);
+  assert.equal(f.requests.length,1);
+  await f.reply(id+':gift_read:'+payload);
+  await f.reply(id+':gift_read:'+payload);
+  assert.deepEqual(f.requests.map(r=>r[0]),[path+'/review',path+'/fund']);
+  assert.deepEqual(f.requests[1][1],{...f.requests[0][1],days:'30',token:'review',payload});
+  assert.equal(f.location.reloaded,true);
+});
+
+test('declined funding and a mismatched tag never submit a debit or start a write',async()=>{
+  const f=fixture('fund',false);
+  await f.begin();
+  assert.equal(f.sent.at(-1),'gift_probe');
+  const g=fixture('fund'), id=await g.launch();
+  await g.reply(id+':mismatch');
+  for (const trial of [f,g]) {
+    assert.deepEqual(trial.requests.map(r=>r[0]),[path+'/review']);
+    assert.ok(!trial.sent.some(message=>message.startsWith('write_gift:')));
+  }
 });

@@ -1,4 +1,4 @@
-"""Offline storage boundary for approved plans. No payment, activation or worker.
+"""Storage boundary for approved plans. No payment, activation or worker.
 
 Call only after independent approval. The runtime PostgreSQL role cannot write
 these tables. The Acorn outbox and its key remain separate recovery assets.
@@ -70,12 +70,16 @@ def require_card(db, ident, origin, generation, raw):
         raise ValueError('Gift card mismatch')
 
 
-def save_approval(provisioner, account, approval, *, card=None):
+def save_approval(provisioner, account, approval, *, card=None, writer=None):
     """Insert once. Conflicts roll back the whole batch, never overwrite an earlier decision."""
     store = provisioner.store
     plan = approval.funding
     ident = plan.provision_id
-    with closing(store.connect()) as db, db:
+    if writer is not None:
+        from app.gift_reservations import ApprovalWriter
+        if not isinstance(writer, ApprovalWriter) or writer.store is not store:
+            raise ValueError('Invalid approval role')
+    with closing((writer or store).connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         draft, assets = _draft(provisioner, db, account, ident)
         if store.database.revision == timed_gifts.REVISION:

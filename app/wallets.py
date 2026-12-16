@@ -53,7 +53,14 @@ class AcornBackend:
         self.record_settings = RecordSettings()
 
     def wallet(self, material):
-        wallet = Acorn(nsec=material['nsec'], home_relay=material['relay'],
+        return self._new_wallet(material, Acorn)
+
+    def gift_payer(self, material):
+        from app.gift_payer import GiftPayer
+        return self._new_wallet(material, GiftPayer)
+
+    def _new_wallet(self, material, wallet_type):
+        wallet = wallet_type(nsec=material['nsec'], home_relay=material['relay'],
                        relays=[material['relay']], mints=[self.mint], logging_level=logging.CRITICAL + 1,
                        blossom_home_server=self.record_settings.blossom,
                        blossom_xfer_server=self.record_settings.transfer_server)
@@ -232,7 +239,15 @@ class AcornBackend:
         return await wallet.accept_pending_clear_receipt(receipt['event_id'])
 
     async def send_payment(self, material, payment):
-        wallet = self.wallet(material)
+        return await self._send_payment(self.wallet(material), payment)
+
+    async def send_gift_payment(self, payer, payment):
+        from app.gift_payer import GiftPayer
+        if not isinstance(payer, GiftPayer) or not payer.budget or payment['route'] not in ('lightning', 'clear-request'):
+            raise ValueError('Reserved gift payment required')
+        return await self._send_payment(payer, payment, evidence=True)
+
+    async def _send_payment(self, wallet, payment, *, evidence=False):
         if payment['route'] == 'clear-request':
             fresh = await wallet.inspect_payment_request(payment['request'])
             for key in ('mint', 'unit', 'keyset', 'requested_amount', 'proof_amount', 'recipient_pubkey', 'relays'):
@@ -241,6 +256,8 @@ class AcornBackend:
             result = await wallet.send_payment_request(payment['request'], memo='Paid from OakGate')
             if not isinstance(result, dict) or result.get('status') != 'OK':
                 raise RuntimeError('Clear request outcome unresolved')
+            if evidence:
+                return result
             return {'event_id': result.get('event_id')}
         if payment['route'] == 'clear':
             result = await wallet.send_clear_transfer(
@@ -260,6 +277,8 @@ class AcornBackend:
                 raise RuntimeError('Transfer outcome unresolved')
             return {'event_id': result.get('event_id')}
         result = await wallet.pay_multi_invoice(payment['invoice'], comment=payment['comment'])
+        if evidence:
+            return {'payment_hash': result[2], 'fee': int(result[1])}
         return {'payment_hash': result[2]}
 
     async def payment_proofs(self, material, item, *, prepare=False):

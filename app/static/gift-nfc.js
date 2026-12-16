@@ -4,6 +4,13 @@
   if (location.pathname !== path || !window.connectWalletNfc) return;
   const $ = id => document.getElementById('gift-' + id);
   const status = text => { $('status').textContent = text; };
+  const funding = $('pilot').dataset.funding === '1';
+  if (funding) {
+    for (const node of $('controls').querySelectorAll('[data-deadline]')) {
+      const end = new Date(Number(node.dataset.deadline) * 1000);
+      node.textContent = (end <= Date.now() ? 'Expired ' : 'Active until ') + end.toLocaleString();
+    }
+  }
   const errors = {
     disabled: 'Turn on NFC and try again.',
     unsupported: 'Use an NFC phone and an NDEF-formatted card.',
@@ -54,7 +61,7 @@
   function cancel(reason) {
     const op = clear();
     if (!op) return;
-    post('cancel', op.fields).catch(() => {});
+    if (op.fields.purpose !== 'fund') post('cancel', op.fields).catch(() => {});
     status(errors[reason] || errors.interrupted);
     lock(false);
   }
@@ -71,15 +78,29 @@
     if (!/^gift_read:[A-Za-z0-9+/]{134}==$/.test(result)) return cancel(result);
     const op = clear();
     try {
+      if (op.fields.purpose === 'fund') {
+        status('Confirming transfers. Keep this page open…');
+        const funded = await post('fund', {...op.fields, payload: result.slice(10)});
+        if (funded.state !== 'active') throw new Error();
+        op.article.querySelectorAll('button[data-purpose]').forEach(b => b.remove());
+        status('Gift funded and active until ' + new Date(funded.deadline * 1000).toLocaleString());
+        location.reload();
+        return;
+      }
       status('Card matched on your phone. Confirming with OakGate…');
       const reply = await post('finish', {...op.fields, payload: result.slice(10)});
       if (reply.state !== 'verified_inactive') throw new Error();
       op.article.querySelectorAll('button[data-purpose]').forEach(b => b.remove());
+      if (funding) return location.reload();
       const message = 'OakGate confirmed this card. It remains inactive and unfunded.';
       op.article.append(document.createTextNode(message));
       $('pilot').insertBefore($('feedback'), $('controls'));
       status(message);
     } catch {
+      if (op.fields.purpose === 'fund') {
+        status('Funding not confirmed. Reload to check this gift before continuing. Do not create a replacement.');
+        return;
+      }
       status('Verification was not confirmed. Reload to check the gift before retrying.');
     } finally { lock(false); }
   }
@@ -92,7 +113,19 @@
     status('Getting NFC ready…');
     const fields = {gift: article.dataset.gift, generation: article.dataset.generation, purpose};
     try {
-      const reply = await post('begin', fields);
+      const fund = purpose === 'fund';
+      if (fund) fields.days = article.querySelector('[data-days]').value;
+      const reply = await post(fund ? 'review' : 'begin', fields);
+      if (fund) {
+        const lines = reply.lines.map(q =>
+          q.unit + ' · ' + q.mint + '\nGift ' + q.amount + ' · Fee ' + q.fee + ' · Total debit ' + q.debit +
+          (q.state === 'approved' ? '' : q.state === 'confirmed' ? ' (already paid)' : ' (reconcile original)'));
+        if (!confirm('Gift ' + fields.gift.slice(0, 8) + ' · ' + reply.days + ' days from activation\n\n' +
+            lines.join('\n\n') + '\n\nAny unredeemed remainder expires. Automatic returns are pending. Tap the same card to approve funding?')) {
+          status('Review cancelled. No new transfer requested.');
+          return lock(false);
+        }
+      }
       if (!port) return;
       fields.generation = article.dataset.generation = String(reply.generation);
       fields.token = reply.token;
@@ -148,7 +181,7 @@
     hideOpen(op);
     status('Opening OakGate NFC… Keep the card away until prompted.');
     if (!op.launched) {
-      const action = op.fields.purpose === 'verify' ? 'verify_gift:' : 'write_gift:';
+      const action = ['verify', 'fund'].includes(op.fields.purpose) ? 'verify_gift:' : 'write_gift:';
       try { port.postMessage(action + op.id + ':' + op.payload); }
       catch { return cancel('interrupted'); }
       op.payload = null;

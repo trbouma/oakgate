@@ -46,6 +46,7 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     @asynccontextmanager
     async def lifespan(app):
         worker = asyncio.create_task(app.state.payments.run()) if app.state.payments and app.state.payments.config.enabled else None
+        gift_worker = asyncio.create_task(gift_pos.reconcile_loop(app.state)) if app.state.gift_pos_enabled else None
         rates_worker = asyncio.create_task(app.state.rates.run()) if app.state.rates and app.state.rates.enabled else None
         ecash_worker = asyncio.create_task(app.state.ecash.run()) if app.state.ecash and app.state.ecash.enabled else None
         try:
@@ -53,6 +54,10 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
         finally:
             if app.state.pos_tasks:
                 await asyncio.gather(*app.state.pos_tasks, return_exceptions=True)
+            if gift_worker:
+                gift_worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await gift_worker
             if worker:
                 worker.cancel()
                 with suppress(asyncio.CancelledError):
@@ -117,8 +122,11 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     from app.pos_records import router as pos_records_router
     app.include_router(pos_records_router)
     from app.nfc_routes import router as nfc_router
-    from app import gift_nfc
+    from app import gift_activation, gift_nfc, gift_pos
+    app.state.gift_pos_enabled = gift_pos.enabled(app.state)
     app.state.gift_nfc_enabled = gift_nfc.enabled(app, fingerprint)
+    app.state.gift_funding_enabled = (app.state.gift_nfc_enabled and app.state.payments.config.enabled
+                                      and gift_activation.enabled(app.state.gift_provisioning))
     if app.state.gift_nfc_enabled:
         app.include_router(gift_nfc.router)
     app.include_router(nfc_router)

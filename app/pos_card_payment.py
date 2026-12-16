@@ -1,4 +1,5 @@
 """Receipt-bound, same-home card debit. User-key operations stay in Acorn."""
+import base64
 import hashlib
 import json
 import time
@@ -40,6 +41,11 @@ async def pay(request, actor, payload):
         raise HTTPException(400, 'Invalid card payment request') from None
     state = request.app.state
     custody = state.wallets.store
+    if getattr(state, 'gift_pos_enabled', False):
+        raw = base64.b64decode(data['card_payload'], validate=True)
+        if len(raw) == 100 and raw.startswith(b'OGG1'):
+            from app.gift_pos import pay as gift_pay
+            return await gift_pay(request, actor, data['request_key'], raw)
     issuer, _ = pinned_issuer(data['card_payload'])
     if issuer != state.settings.origin:
         from app.card_federation import remote_pay

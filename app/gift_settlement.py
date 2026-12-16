@@ -1,4 +1,4 @@
-"""Internal funding and recovery. No public actions or background jobs.
+"""Internal funding and recovery for reviewed wallet requests and operator reconciliation.
 
 Each fresh debit requires independent authorization and a verified generation.
 An expired worker lease allows reconciliation, never a replacement debit.
@@ -83,7 +83,7 @@ def _available(db, account, ref, fresh):
         raise Busy
 
 
-def _reserve(service, account, approval, generation, journal, recover_only, writer, operation):
+def _reserve(service, account, approval, generation, journal, recover_only, writer, operation, reviewed_at=None):
     plan = approval.funding
     with connection(service, writer) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -107,7 +107,9 @@ def _reserve(service, account, approval, generation, journal, recover_only, writ
             if row['lease_until'] and row['lease_until'] > now:
                 raise Busy
             if fresh:
-                if recover_only or not 0 <= now - approval.approved_at <= REVIEW_SECONDS:
+                # Only the wallet's consumed review may renew the original sealed batch.
+                reviewed = approval.approved_at if reviewed_at is None else reviewed_at
+                if recover_only or reviewed < approval.approved_at or not 0 <= now - reviewed <= REVIEW_SECONDS:
                     raise ValueError('Fresh funding authorization required')
                 _validate(service, db, account, approval, generation, initiating=True)
             if (fresh != (progress is None) or row['encrypted_evidence'] is not None
@@ -187,12 +189,12 @@ def _record(service, account, approval, generation, writer, leg, token, progress
 
 
 async def advance_funding(service, account, approval, *, verified_generation, journal,
-                          recover_only=True, writer=None, operation=None):
+                          recover_only=True, writer=None, operation=None, reviewed_at=None):
     """Advance at most one leg. Return True only after the whole batch verifies."""
     if type(recover_only) is not bool:
         raise ValueError('Expected explicit funding mode')
     args = service, account, approval, verified_generation
-    work = _reserve(*args, journal, recover_only, writer, operation)
+    work = _reserve(*args, journal, recover_only, writer, operation, reviewed_at)
     if not work:
         return True
     sender, recipient, leg, token, fresh = work

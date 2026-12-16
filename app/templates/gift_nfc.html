@@ -1,7 +1,13 @@
 {% extends "base.html" %}{% block content %}
 <h1 class="account-page-title">Gift cards</h1>
-<section class="wallet-panel nfc-panel" id="gift-pilot" data-csrf="{{ csrf }}">
+<section class="wallet-panel nfc-panel" id="gift-pilot" data-funding="{{ 1 if funding else 0 }}" data-csrf="{{ csrf }}">
+  {% if funding %}
+  <p>Writing a card costs nothing. To fund it, review the amounts and tap the same card again.
+    Anyone with a copy can use the gift. Overwriting the card will not cancel a funded gift.</p>
+  <p>Pilot only. Use an enabled OakGate POS. Automatic returns are still in development.</p>
+  {% else %}
   <p>Write and check an inactive card. No funds will move. Keep the card until funding and activation become available.</p>
+  {% endif %}
   <div id="gift-feedback">
     <p role="status" aria-live="polite" id="gift-status">Open this page in an OakGate Android wallet with gift writing enabled.</p>
     <div id="gift-launch" hidden>
@@ -27,7 +33,20 @@
       <ul>{% for item in gift.assets %}
         <li>{{ item.amount }} {{ 'sats' if item.asset == 'cash' else item.unit ~ ' · ' ~ item.mint }}</li>
       {% endfor %}</ul>
-      {% if gift.verified %}<p>Card verified · inactive and unfunded</p>
+      {% if gift.deadline %}
+      <p>Funded · <span data-deadline="{{ gift.deadline }}"></span></p>
+      {% elif funding and gift.verified %}
+      {% if gift.days %}<p>Funding incomplete · inactive. Review the original transfers to resume.</p>
+      {% else %}<p>Verified · inactive and unfunded</p>{% endif %}
+      <label>Expires after activation
+        <select data-days {% if gift.days %}disabled{% endif %}>
+          {% for days in (7, 30, 90) %}{% if not gift.days or days == gift.days %}
+          <option value="{{ days }}">{{ days }} days</option>
+          {% endif %}{% endfor %}
+        </select>
+      </label>
+      <button type="button" data-purpose="fund" class="primary-action nfc-action">{{ 'Review & resume' if gift.days else 'Fund & activate' }}</button>
+      {% elif gift.verified %}<p>Card verified · inactive and unfunded</p>
       {% elif gift.generation %}
       <button type="button" data-purpose="verify" class="primary-action nfc-action">Verify same card</button>
       <button type="button" data-purpose="replace" class="secondary-action nfc-action">Replace card</button>
@@ -40,5 +59,5 @@
   <a href="/account/cards">Back to NFC cards</a>
 </section>
 <script defer src="/static/wallet-nfc.js?v=3"></script>
-<script defer src="/static/gift-nfc.js?v=3"></script>
+<script defer src="/static/gift-nfc.js?v=4"></script>
 {% endblock %}

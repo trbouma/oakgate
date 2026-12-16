@@ -95,28 +95,37 @@ def reserve_card(service, db, raw, payment, asset, amount, *, fee_limit):
     return ident
 
 
-def reserve(service, db, ident, raw, payment, asset, amount, *, fee_limit):
+def reserve(service, db, ident, raw, payment, asset, amount, *, fee_limit, checkout=None):
     row, gift = _load(service, db, ident)
     require_card(db, ident, row['origin_wallet'], row['generation'], raw)
     now = _now(db)
     _require(gift.reserve(now, payment, asset, amount, fee=fee_limit))
     intent = dict(asset=asset, amount=amount, cap=fee_limit, outcome=None,
                   sequence=gift.payment_count - 1, reserved_at=now)
+    if checkout is not None:
+        intent['checkout'] = checkout
     db.execute("""INSERT INTO gift_reservations(payment_id,provision,reserved_at,encrypted_intent)
         VALUES(?,?,?,?)""", (payment, ident, now, service.store.seal(_scope(ident, payment), intent)))
 
 
-def resolve(service, db, ident, payment, outcome, *, actual_fee):
+def resolve(service, db, ident, payment, outcome, *, actual_fee, event_id=None):
     """Use only a definitive payment result. Unknown outcomes keep the hold."""
     _, gift = _load(service, db, ident)
     _require(gift.reservation and type(actual_fee) is int and (outcome == 'paid' or actual_fee == 0))
     _, asset, amount, cap = gift.reservation
     _require(gift.resolve(payment, outcome, actual_fee=actual_fee))
     now = _now(db)
-    reserved_at = db.execute('SELECT reserved_at FROM gift_reservations WHERE payment_id=?',
-                             (payment,)).fetchone()[0]
+    previous = db.execute('SELECT reserved_at,encrypted_intent FROM gift_reservations WHERE payment_id=?',
+                          (payment,)).fetchone()
+    reserved_at = previous[0]
     intent = dict(asset=asset, amount=amount, cap=cap, outcome=outcome, fee=actual_fee,
                   sequence=gift.payment_count - 1, reserved_at=reserved_at)
+    original = _open(service.store, _scope(ident, payment), previous[1])
+    if 'checkout' in original:
+        intent['checkout'] = original['checkout']
+        if outcome == 'paid':
+            _require(isinstance(event_id, str) and event_id)
+            intent['event_id'] = event_id
     _require(db.execute("""UPDATE gift_reservations SET outcome=?,resolved_at=?,encrypted_intent=?
         WHERE payment_id=? AND provision=? AND resolved_at IS NULL""",
         (outcome, now, service.store.seal(_scope(ident, payment), intent), payment, ident)).rowcount == 1)

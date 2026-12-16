@@ -118,4 +118,25 @@ public class IssuanceTest {
         bridge.receive("cancel:" + id, 5);
         assertNull(bridge.claim(id, 6));
     }
+
+    @Test public void onePaymentCommandForBothCards() {
+        bridge.receive("pos_ready", 0);
+        assertTrue(out.contains("pos_reads_v1"));
+        byte[] gift = new byte[100];
+        System.arraycopy("OGG1".getBytes(), 0, gift, 0, 4);
+        byte[] mime = Bridge.GIFT_MIME.getBytes();
+        for (String purpose : Arrays.asList("balance", "record", "verify", "write")) {
+            Bridge.Request req = new Bridge.Request(id, purpose, "42 sats", raw, 500);
+            assertEquals("mismatch", req.verify(1, true, mime, gift));
+        }
+        bridge.receive("payment:" + id + ":42 sats", 1);
+        Bridge.Request read = bridge.claim(id, 2);
+        assertFalse(read.write);
+        assertEquals("payment:" + encoded, read.verify(1, true, Bridge.MIME.getBytes(), raw));
+        assertEquals("mismatch", read.verify(2, true, mime, gift));
+        assertEquals("mismatch", read.verify(1, false, mime, gift));
+        assertEquals("payment:" + Base64.getEncoder().encodeToString(gift), read.verify(1, true, mime, gift));
+        gift[3] = '2';
+        assertEquals("mismatch", read.verify(1, true, mime, gift));
+    }
 }

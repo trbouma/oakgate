@@ -8,8 +8,8 @@ remember which amounts arrived, avoid charging Cash again and keep the
 card inactive. Only the original transfer can complete the missing payment.
 
 The [Android workflow](061-android-create-gift-card.md) is still proposed.
-Only isolated trials initiate funding. There is no public action, startup
-worker, automatic migration or change to the runtime role. Enabling gift
+The [optional funding pilot](069-gift-activation.md) adds a separately gated wallet action.
+There is no startup worker, automatic migration or change to the runtime role. Enabling gift
 preparation cannot move money. The operator command handles existing
 attempts only.
 

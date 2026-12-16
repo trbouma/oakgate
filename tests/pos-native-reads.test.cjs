@@ -96,3 +96,20 @@ test('balance waits for confirmation and ignores a stale read',async()=>{
   await f.click('card-balance-confirm');
   assert.equal(f.calls('card-balance')[0].data.confirmed,'yes');
 });
+
+test('a gift tap uses the original pending QR and the same native card-pay request',async()=>{
+  const f=await fixture(), id=await f.pay();
+  const bytes=Buffer.alloc(100,9);
+  bytes.write('OGG1');
+  const payload=bytes.toString('base64');
+  assert.equal(f.messages.at(-1),'payment:'+id+':42 sats');
+  assert.equal(f.calls('receive').length,1);
+  assert.equal(f.calls('receive')[0].data.mode,undefined);
+  assert.equal(f.el('receipt-code').hidden,false);
+  await f.reply(id+':payment:'+payload);
+  await flush();
+  assert.equal(f.calls('card-pay').length,1);
+  assert.equal(f.calls('card-pay')[0].data.card_payload,payload);
+  assert.equal(f.calls('card-pay')[0].data.request_key,f.calls('receive')[0].data.request_key);
+  assert.equal(f.calls('receive').length,1);
+});
