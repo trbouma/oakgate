@@ -88,6 +88,7 @@ nav:
       - Gift activation (Phase 5C.6): 069-gift-activation.md
       - POS gift payments (Phase 5C.7): 070-pos-gift-payments.md
       - Gift card milestone (071): 071-gift-card-milestone.md
+      - Unified sign-in, card recognition and bearer onboarding (proposal): 072-unified-sign-in-and-bearer-onboarding.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md
