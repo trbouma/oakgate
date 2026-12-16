@@ -21,11 +21,84 @@ by the bearer.
   positive net value into the winning wallet commits the gift. Signing
   up, choosing a destination or reviewing a redemption does not count.
 
-Commitment is irreversible. All remaining Cash and Clear credits stay
-with the bearer indefinitely, even if the card is never claimed. Dormancy,
+Under the current policy, commitment is irreversible. All remaining
+Cash and Clear credits stay with the bearer indefinitely, even if the
+card is never claimed. Dormancy,
 a later declined payment or a refund cannot restore the giver's right
 to a return. A gift with no deadline can remain unused indefinitely
 without becoming committed.
+
+## Donor attribution and bearer privacy
+
+OakGate records the original donor internally. At preparation,
+`bearer_provisions.funder` identifies the funding account. At approval,
+`gift_lifecycle.origin_wallet` records the stable wallet ID. Preserve
+that association through commitment and settlement so a login change
+cannot redirect a return. Never infer the donor from a card serial
+number, a current email address or the person presenting the card.
+
+Attribution grants no ongoing control over the gift. The donor can finish
+issuance and receive receipts for their own transfers. Defer individual
+post-handoff tracking, including the accepted-gifts list proposed in
+[063](063-gifts.md). Keep bearer activity, identity and the destination
+of a claim private. [Gift campaigns](068-gift-campaigns.md) describe a
+possible aggregate view for donors distributing thousands of cards.
+
+## Recycling a physical card
+
+A writable NFC card carries a credential. The gift Acorn holds the value.
+A person reusing a card decides whether to replace its contents, even
+when the previous credential might control funds. Warn that overwriting
+can destroy the only means of access. Require explicit confirmation.
+There is no separate unpairing process or balance lookup to authorize
+a physical overwrite. The [Android writer](067-android-gift-nfc.md)
+checks the same card and contents on the confirmation tap.
+
+Distinguish three operations.
+
+- **Reuse the card for a different gift.** Replace the NFC records.
+  Leave the old Acorn, its deadline and any copies of its credential
+  subject to their original rules. Neither acceptance nor a refund follows
+  from writing the card.
+- **Replace an unfinished credential for the same gift.** Revoke the old
+  generation before issuing the next. A failed write does not restore
+  the old credential. Read-only verification never rotates a credential.
+- **Retire an Acorn.** Require independent settlement evidence. Abandoned
+  unfunded drafts may be cleaned up under a separate future expiry rule
+  only after ruling out value and pending funding. An overwrite is
+  insufficient evidence.
+
+Four gifts can each have a successful read-back on the same card. Only
+the last credential remains on that physical copy. Before live funding,
+require a fresh matching tap for the selected gift and recheck its
+generation under lock before approving any debit. Reject stale or
+mismatched requests without moving funds. This proves possession at
+that moment, not exclusive possession or future access.
+
+## Dormancy and bearer rights
+
+Keep **activity**, **lifecycle** and **balance** separate. For a committed
+bearer gift, measure inactivity from its last confirmed positive bearer
+transaction. A balance inquiry, failed payment, new card write or operator
+poll does not reset that clock. Classify inactivity independently of the
+amount remaining. Reconcile an apparently empty gift under the exhaustion
+rules below, regardless of how recently it was used.
+
+A dormant card may simply be in a drawer. Under current terms the bearer
+can still spend or redeem it. Inactivity alone never revokes a credential,
+retires an Acorn, releases a mint obligation or credits a donor. Keep
+outstanding Cash and each Clear mint and unit in the inventory even if
+the bearer may have lost access.
+
+**Future option, disabled.** OakGate could offer a policy that returns
+remaining committed balances to the original funding wallet after a
+disclosed period of inactivity. No threshold has been chosen. Such a
+policy would change the promise of indefinite bearer access. It would
+need separate terms fixed at issuance, notice before acceptance, explicit
+rules for renewed activity and pending claims, and a separately designed
+settlement path. Revision 0005 bars ordinary returns after acceptance.
+Do not reuse unused-gift expiry for this purpose, apply new terms
+retroactively or reach into a claimed personal wallet.
 
 ## The promise on the card
 
@@ -147,7 +220,7 @@ Use the same delivery process for redemption and return.
 5. Once every leg is confirmed, verify zero residual balances, no pending
    receipts, liabilities or unsettled transfers. Record the final receipt
    and retirement exactly once. Notify the receiving account through
-   [Gifts](063-gifts.md). Keep the giver's view of redemption private.
+   [Gifts](063-gifts.md). Keep redemption details private from the giver.
 
 ## What “burn” means
 

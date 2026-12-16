@@ -73,7 +73,7 @@ of exclusive possession. Do not use this result alone to authorize funds.
 
 Keep both `OAKGATE_GIFT_PREPARATION=false` and `OAKGATE_GIFT_NFC=false`
 on the live service until a pilot is separately approved. No schema changes
-run at startup. The optional [SQL installer](../scripts/gift-nfc.sql) creates
+run at startup. The optional [SQL installer](https://github.com/trbouma/oakgate/blob/main/scripts/gift-nfc.sql) creates
 a separate `gift_nfc.issuance` table with references to the provision and
 original wallet. It stores an encrypted credential, fingerprint, generation,
 challenge digest and timestamps. It leaves the public 0005 schema, personal
