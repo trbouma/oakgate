@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 590" width="1000" height="590" role="img" aria-labelledby="title desc">
+  <title id="title">Thirty days of aid, forty-five days to get home</title>
+  <desc id="desc">A red bus winds through a mountain valley towards a village. A timeline shows Maya moving her balance into a wallet on day 12, before the voucher expires on day 30. She can still use the money for the bus on day 45.</desc>
+  <defs>
+    <clipPath id="frame"><rect width="1000" height="590" rx="22"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#f7c67c"/><stop offset="1" stop-color="#fff0c6"/>
+    </linearGradient>
+    <g id="pine" fill="#113f38"><path d="M0 0 -12 32 -6 30 -20 53 -11 51 -26 76 -4 72 -4 89 4 89 4 72 26 76 11 51 20 53 6 30 12 32Z"/></g>
+    <g id="house">
+      <path fill="#ffedbe" d="M0 0h45v36H0z"/><path fill="#e2ac72" d="M45 0l16-18L78 0v36H45Z"/>
+      <path fill="#b74528" d="M-5 3l17-22h51L45 3z"/><path fill="#733e2b" d="M58-19h6L83 3h-6L61-13 48 3h-7Z"/>
+      <path fill="#193c36" d="M7 11h9v12H7zm20 0h9v12h-9zm28 4h10v21H55z"/>
+    </g>
+    <g id="wheel"><circle r="25" fill="#102e30"/><circle r="14" fill="#f4dba0"/><circle r="8" fill="#375752"/></g>
+    <g id="window"><rect width="37" height="44" rx="5" fill="#153f3f"/><path fill="#447169" d="M3 4h31L3 33Z"/><circle cx="21" cy="24" r="7" fill="#e8ac71"/><path d="M9 44q0-14 12-14t12 14" fill="#102e30"/></g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1000" height="440" fill="url(#sky)"/>
+    <circle cx="701" cy="153" r="109" fill="#fff6ce"/>
+    <path fill="#fff4d4" d="M0 89h75q13-31 55-20 42-43 92 7 32-3 49 13ZM805 66h50q15-23 49-13 31-41 76-3l20 1v15Z"/>
+    <path stroke="#493b2e" stroke-width="4" fill="none" stroke-linecap="round" d="M433 65q12-2 21 8 7-12 20-13m11-22q8-2 16 5 4-8 15-10m-5 60q9-2 15 5 7-9 16-9"/>
+    <path fill="#c58655" d="M0 99 120 137 305 65 397 117 452 107 571 180 616 158 696 195 844 114 1000 154V360H0Z"/>
+    <path fill="#ffe5ad" d="m227 96 78-31 74 42-55-13-5 12-24-18-34 15 9-12Z"/>
+    <path fill="#8f9060" d="M0 166 137 153 278 194 349 150 472 213 614 217 726 178 771 185 905 111 1000 76V363H0Z"/>
+    <path fill="#467568" d="M0 85Q100 94 242 174T543 251Q818 226 1000 119V412H0Z"/>
+    <path fill="#a8b66b" d="M385 304Q592 237 768 241T1000 208V370H385Z"/>
+    <g transform="translate(713 206) scale(.75)"><use href="#house"/><use href="#house" x="101" y="12"/><use href="#house" x="188" y="6"/></g>
+    <path fill="#f7d99a" d="M802 240q-216 25-49 32 197 9 94 36l-88 29-77-9q235-45 74-46-214-8 36-42Z"/>
+    <path fill="#255848" d="M0 190Q156 144 368 260T708 326Q882 320 1000 255V444H0Z"/>
+    <use href="#pine" transform="translate(29 15) scale(3.8)"/><use href="#pine" transform="translate(111 97) scale(2.5)"/>
+    <use href="#pine" transform="translate(649 194) scale(1.3)"/><use href="#pine" transform="translate(683 223) scale(.8)"/>
+    <use href="#pine" transform="translate(961 40) scale(3.5)"/><use href="#pine" transform="translate(896 176) scale(1.8)"/>
+    <path fill="#f5d798" d="M0 349Q417 314 689 325T1000 309V428H0Z"/>
+    <path fill="#946846" d="M0 377Q370 330 1000 344V440H0Z"/>
+    <path d="M0 406Q398 355 947 360" stroke="#f9db96" stroke-width="7" stroke-dasharray="78 36" fill="none"/>
+    <g transform="translate(230 206) rotate(-3)">
+      <ellipse cx="172" cy="162" rx="204" ry="9" fill="#453d2d"/>
+      <path d="M47-7v-29h162v29m-118 0v-29m75 0v-29" stroke="#153e36" fill="none" stroke-width="6"/>
+      <rect x="54" y="-35" width="69" height="27" rx="5" fill="#bd4a2a"/><rect x="128" y="-44" width="73" height="36" rx="6" fill="#254a43"/>
+      <path stroke="#edbb70" stroke-width="6" d="M149-44v36m31-36v36"/>
+      <path d="M0 25Q0-4 31-4H267Q294-4 302 20l15 62 4 60H0Z" fill="#fff0c3" stroke="#193931" stroke-width="5"/>
+      <path fill="#d94825" d="M0 80h316l5 62H0Z"/><path fill="#812f21" d="M0 118h320v24H0Z"/>
+      <path fill="#fba23a" d="M0 87h316v8H0Z"/>
+      <use href="#window" x="13" y="23"/><use href="#window" x="57" y="23"/><use href="#window" x="101" y="23"/><use href="#window" x="145" y="23"/>
+      <rect x="193" y="20" width="44" height="115" rx="3" fill="#143c39"/>
+      <path stroke="#73958a" stroke-width="13" d="M205 28v65m20-65v65"/>
+      <path fill="#173b39" d="M246 22h45l13 45h-58Z"/><path fill="#70938a" d="M252 26h36l-34 34Z"/>
+      <path fill="#ffefc7" d="M291 104h26v11h-26Z"/><path fill="#173b39" d="M-6 133h37v12H-6zm295 0h39v12h-39Z"/>
+      <use href="#wheel" x="60" y="139"/><use href="#wheel" x="259" y="139"/>
+    </g>
+    <path fill="#103b35" d="M0 329q89 73 229 78 272 22 483-9 167-27 288-83v280H0Z"/>
+    <path fill="#103b35" d="M0 409h1000v185H0Z"/>
+    <g font-family="Arial, sans-serif" fill="#fff5d9" text-anchor="middle">
+      <path d="M121 488H871" fill="none" stroke="#ffcc76" stroke-width="5"/>
+      <path d="M532 469v38" stroke="#fff5d9" stroke-width="3"/>
+      <circle cx="150" cy="488" r="12" fill="#ffcc76"/><circle cx="532" cy="488" r="10"/>
+      <path fill="#ffcc76" d="M869 473l23 15-23 15Z"/>
+      <g font-size="26" letter-spacing="3" font-weight="700" fill="#ffcf81">
+        <text x="150" y="460">DAY 12</text><text x="532" y="460">DAY 30</text><text x="850" y="460">DAY 45</text>
+      </g>
+      <g font-weight="700" font-size="33">
+        <text x="150" y="549">Move to wallet</text><text x="532" y="549">Voucher expires</text><text x="850" y="549">Ride home</text>
+      </g>
+    </g>
+  </g>
+</svg>

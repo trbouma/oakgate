@@ -69,3 +69,29 @@
 .md-typeset .oakgate-site-qr-code { display:block; width:min(100%, 400px); margin:1rem auto; }
 .md-typeset .oakgate-site-qr-code img { display:block; width:100%; max-width:100%; height:auto; margin:0 auto; background:#000; border-radius:24px; border:1px solid #333; box-sizing:border-box; }
 .oakgate-site-qr p { overflow-wrap:anywhere; }
+
+/* Earthquake relief story. Native radio buttons work without scripts. */
+.md-typeset .relief-choice {
+  min-width:0; margin:1.6rem 0; padding:.9rem 1.1rem 1rem;
+  background:var(--oakgate-panel); border:1px solid var(--oakgate-border);
+  border-radius:10px; color:var(--oakgate-ink);
+}
+.relief-choice legend { padding:0 .35rem; font-weight:700; }
+.relief-choice input { accent-color:var(--md-primary-fg-color); vertical-align:middle; }
+.relief-choice label { display:inline-block; padding:.55rem .65rem .55rem .15rem; cursor:pointer; }
+.relief-choice input:checked + label { font-weight:700; }
+.relief-choice input:focus-visible + label { outline:2px solid currentColor; outline-offset:2px; }
+.relief-outcomes { margin-top:.5rem; padding-top:.85rem; border-top:1px solid var(--oakgate-border); }
+.relief-outcomes strong { font-size:1.08rem; }
+.relief-outcomes p { margin:.45rem 0 0; }
+@media screen {
+  #relief-save:checked ~ .relief-outcomes #relief-returned,
+  #relief-wait:checked ~ .relief-outcomes #relief-saved { display:none; }
+}
+@media (max-width:42rem) {
+  .relief-choice label { width:calc(100% - 2rem); vertical-align:middle; }
+}
+@media print {
+  .relief-choice input, .relief-choice label { display:none; }
+  .relief-outcomes > div + div { margin-top:1rem; }
+}

@@ -98,10 +98,10 @@ a new or existing personal Acorn. The first committed claim revokes
 every copy. After delivery he can rewrite the same card with a fresh
 personal credential. Skipping the rewrite leaves redemption complete.
 
-For a [returnable gift](062-gift-lifecycle.md), a first successful purchase
-or committed redemption before expiry ends return eligibility for every
-asset. Alice can track the gift in [Gifts](063-gifts.md) without seeing
-Bob's purchases or registration.
+At [expiry](062-gift-lifecycle.md), Alice receives the unspent remainder
+unless a valid claim already fixed a personal destination. A purchase
+does not extend the deadline. Alice receives her own settlement receipts
+without a feed of Bob’s activity.
 
 ## If something goes wrong
 

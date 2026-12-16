@@ -2,31 +2,45 @@
 
 **062 · 15 December 2026 · Preferred design · No live worker or transfers**
 
-Alice gives out ten cards at a community event. Each carries 1,000 sats
-and 20 Red credits. Six people spend or redeem in time. After 30 days
-the four unused cards stop working. With zero fees Alice receives 4,000
-sats and 80 Red credits. She cannot withdraw value from the other six.
+**Spend or redeem before expiry.** Every new gift is time-limited.
+A purchase commits the gift and settles the amount spent. The deadline
+still applies to every remaining sat and Clear credit. At expiry OakGate
+returns the unswept remainder to the original funding wallet, even if
+the bearer spent some of it just moments earlier.
 
-## What commits the gift
+Alice gives Bob 100 sats and 10 Red credits for 30 days. Bob spends
+40 sats and 3 credits. Ignoring fees, there are two possible outcomes.
 
-**The bearer must complete a positive financial transaction to commit
-the gift.** Acceptance and commitment mean the same thing here. Activation
-starts the clock. The giver funding the card does not count as a transaction
-by the bearer.
+| What Bob does next | Bob’s personal wallet receives | Alice gets back |
+| --- | --- | --- |
+| Registers but leaves the balance on the card | Nothing | 60 sats and 7 credits |
+| Confirms redemption and wins the claim before expiry | 60 sats and 7 credits | Nothing |
 
-- **Pay anonymously.** One confirmed purchase of at least one sat or one
-  unit of a Clear credit commits the entire gift. No registration or
-  further purchase is required. The normal payment and fee rules apply.
-- **Redeem into a personal wallet.** The first confirmed transfer of
-  positive net value into the winning wallet commits the gift. Signing
-  up, choosing a destination or reviewing a redemption does not count.
+## What commitment means
 
-Under the current policy, commitment is irreversible. All remaining
-Cash and Clear credits stay with the bearer indefinitely, even if the
-card is never claimed. Dormancy,
-a later declined payment or a refund cannot restore the giver's right
-to a return. A gift with no deadline can remain unused indefinitely
-without becoming committed.
+The first confirmed positive purchase records acceptance for accounting.
+It never extends the deadline or protects the unspent portion from return.
+Registration, a balance check and an abandoned claim have no financial
+effect. A bearer may make repeated purchases without registering until
+expiry or exhaustion.
+
+**Redeem Gift Card** sweeps the entire remaining balance into a new or
+existing personal Acorn. The first valid claim recorded before expiry
+fixes the destination and revokes all copies of the bearer credential.
+A delayed transfer remains owed to that wallet. Confirm receipt for each
+asset before reporting completion. Only funds still in the gift and
+free of prior obligations can return to the donor.
+
+## Keep the same card
+
+After successful redemption, offer **Use this card with my wallet** or
+**Done**. Authenticate the recipient and ask them to tap the original
+card. Confirm replacement, write a fresh personal wallet credential,
+verify it and then activate it. See [same-card pairing](059-claim-a-gift-card.md#optional-second-tap).
+Copies of the former gift credential cannot access the personal wallet.
+Card sign-in remains a separate choice. If the rewrite fails or is skipped,
+the redeemed funds stay in the personal wallet. Neither the old deadline
+nor the donor’s return rights follow them.
 
 ## Donor attribution and bearer privacy
 
@@ -39,8 +53,8 @@ number, a current email address or the person presenting the card.
 
 Attribution grants no ongoing control over the gift. The donor can finish
 issuance and receive receipts for their own transfers. Defer individual
-post-handoff tracking, including the accepted-gifts list proposed in
-[063](063-gifts.md). Keep bearer activity, identity and the destination
+post-handoff tracking, including individual acceptance notifications in
+[Gifts](063-gifts.md). Keep bearer activity, identity and the destination
 of a claim private. [Gift campaigns](068-gift-campaigns.md) describe a
 possible aggregate view for donors distributing thousands of cards.
 
@@ -84,52 +98,39 @@ poll does not reset that clock. Classify inactivity independently of the
 amount remaining. Reconcile an apparently empty gift under the exhaustion
 rules below, regardless of how recently it was used.
 
-A dormant card may simply be in a drawer. Under current terms the bearer
-can still spend or redeem it. Inactivity alone never revokes a credential,
-retires an Acorn, releases a mint obligation or credits a donor. Keep
-outstanding Cash and each Clear mint and unit in the inventory even if
-the bearer may have lost access.
-
-**Future option, disabled.** OakGate could offer a policy that returns
-remaining committed balances to the original funding wallet after a
-disclosed period of inactivity. No threshold has been chosen. Such a
-policy would change the promise of indefinite bearer access. It would
-need separate terms fixed at issuance, notice before acceptance, explicit
-rules for renewed activity and pending claims, and a separately designed
-settlement path. Revision 0005 bars ordinary returns after acceptance.
-Do not reuse unused-gift expiry for this purpose, apply new terms
-retroactively or reach into a claimed personal wallet.
+Dormancy is an observation only. A dormant bearer can spend or redeem
+until expiry. Recent activity never extends the term. No inactivity
+threshold, discretionary recall or separate dormancy return is required.
+A lost or overwritten card follows the same deadline as any other card.
+Never apply a new deadline retroactively to a gift issued under different
+terms or to funds already swept into a personal wallet.
 
 ## The promise on the card
 
-At [creation](061-android-create-gift-card.md) offer **Return if unused**
-(7, 30 or 90 days, proposed default 30) or **Never return**. Show the
-policy before funding. Freeze it on activation. Compute an absolute UTC
-deadline from the activation instant using 24-hour days. Store the exact
-instant and display it with time zone at handoff and checkout. A permanent
-gift has no deadline. The unfunded draft deadline is separate.
+At [creation](061-android-create-gift-card.md), offer a fixed term
+(7, 30 or 90 days, proposed default 30). Show the policy before funding
+and freeze it on activation. Compute the exact UTC deadline using
+24-hour days. Display date, time and zone at handoff, balance inquiry,
+checkout and redemption. The unfunded draft deadline is separate.
 
 Give Alice a printable or handwritten handoff summary with the original
 amounts, participating checkout instructions, deadline and copy risk.
 No credential or private label belongs on the summary.
 
-> To keep this gift, make a purchase or redeem the funds into a wallet
-> before the deadline. Checking your balance or registering does not count.
-> One successful purchase keeps every remaining balance available. Anyone
-> with a copy can use the card first.
+> Spend what you need before the date shown. To keep what is left,
+> redeem the balance into your own wallet before the deadline. Registering
+> or spending some of the gift does not stop the rest from returning to
+> the donor. Anyone with a working copy can spend or claim it first.
 
-| Event | Effect on the whole gift |
+| Event | Effect |
 | --- | --- |
-| Write, verify, fund or activate | No commitment. Only activation starts the return period. |
-| Tap, balance inquiry, registration, sign-in or abandoned review | No commitment. The original deadline stands. |
-| Zero-value action, fee alone or declined payment | No commitment. |
-| Reserved payment with an unknown outcome | Block competing decisions until it resolves. |
-| First confirmed positive purchase | Permanently committed across every asset. |
-| Valid redemption decision | Fix one destination and block expiry, spending and competing claims while transfers settle. |
-| First confirmed positive redemption delivery | Permanently committed. Complete all remaining deliveries to the same wallet. |
-| Unused at the deadline with no unresolved decision | Refuse further use. Return to the original funding Acorn only. |
-| Committed but idle for years | No return. Registration remains optional. |
-| Last balance spent anonymously | Stop new activity. Retire as exhausted once verified empty and settled. |
+| Preparation, writing or funding | No bearer access until activation starts the term. |
+| First positive purchase | Mark committed. Keep the original expiry for every remaining asset. |
+| Further purchases, failed payments or balance checks | No deadline change. |
+| Payment reserved before expiry | Reconcile it before distributing the remainder. |
+| Valid redemption locked before expiry | Deliver all remaining assets to the winning wallet, even if some arrive later. |
+| Expiry without a winning claim | Block new activity. Return unused or partially used balances after reconciliation. |
+| Fully spent | Verify emptiness and retire as exhausted. No return transfer. |
 
 There is no discretionary recall. Restrict incoming transfers and top-ups
 during the pilot. Unexpected deposits require investigation before sweeping
@@ -147,14 +148,12 @@ redemption destination.
 1. Serialize authorization, debit reservation, redemption and expiry on
    the gift. Check authoritative server time under lock on every new
    operation. At or after the deadline refuse new spending and redemption
-   of an unaccepted gift even if the worker is down. Balance requests may
-   show an expired notice without exposing balances.
-2. If an authorized purchase reserved funds before the deadline, fence new
-   activity at expiry and reconcile it first. A confirmed purchase wins
-   even if confirmation arrives late. Restore bearer use if any balance
-   remains. Otherwise check for exhaustion. If all attempts definitively
-   failed and the gift is uncommitted, proceed with return. Uncertainty stays
-   blocked for review. A review screen by itself is never a reservation.
+   even for a committed gift and even if the worker is down.
+2. Resolve every earlier debit reservation first. Honor a confirmed late
+   payment and subtract the actual debit and fees. Release a definitively
+   failed reservation. Keep unknown outcomes blocked for review. Once
+   settled, return the residual or check exhaustion if empty. Never reopen
+   checkout after expiry. An unconfirmed review reserves nothing.
 3. For [redemption](059-claim-a-gift-card.md) use the confirmed personal
    destination. For expiry use the original funding wallet. Commit the
    disposition, permanent credential revocation, invalidation of challenges
@@ -171,8 +170,8 @@ to the giver never counts as bearer acceptance.
 ## Fully spent without registration
 
 A gift starts with 5 sats, 8 Red credits and 8 Blue credits. Spending one
-sat commits all three balances. Spending the remaining Cash and all Red
-credits still leaves 8 Blue credits available without a deadline. When the
+sat records commitment. Spending the remaining Cash and all Red
+credits still leaves 8 Blue credits available until expiry. When the
 bearer spends the last Blue credit, OakGate should retire the gift
 automatically as **exhausted**. No claim, expiry wait or return is required.
 
@@ -206,7 +205,7 @@ Use the same delivery process for redemption and return.
 2. Persist an intent per disposition and asset with a unique reference,
    gross amount, fees, expected net amount and destination. Disclose return
    fees and who pays at issuance. Require a valid fee policy and supported
-   return route for every asset before offering a returnable gift. Block
+   return route for every asset before offering a gift. Block
    unsupported combinations, uneconomic amounts or excess fees for review.
 3. Use Acorn through OakGate's wallet adapter. Record submission evidence
    and independently verify receipt for the intended asset and destination.
@@ -237,19 +236,21 @@ Never destroy keys as an expiry action.
 
 ## Model and implementation boundary
 
-The offline model in `trials/gift_lifecycle.py` tracks expected amounts
-by asset. The caller supplies independent evidence of emptiness and final
-settlement. Run the policy tests and isolated settlement trials together.
+**This proposal supersedes the earlier rule that a purchase cancels
+expiry.** The offline model in `trials/gift_lifecycle.py` and its tests
+still describe that earlier behavior. Revision 0005 prevents a return
+after acceptance and supports only redemption and return. Before live
+funding, revise the model, tests, approval terms and database constraints
+together. Preserve acceptance history when returning a partial balance.
+Distinguish claim locking from delivery and support verified exhaustion.
+Do not reinterpret existing approvals. No live worker implements this yet.
 
-~~~sh
-.venv/bin/python -B -m pytest -p no:cacheprovider -q tests/test_gift_lifecycle.py trials/test_gift_settlement.py
-~~~
-
-Revision 0005 currently allows only redeem and return, and requires
-acceptance by the time redemption revokes the credential. Before live
-checkout, add durable support for exhaustion and distinguish the winner
-lock from positive delivery evidence. No live worker implements these
-transitions yet.
+Test an unused gift, one sat spent with all Clear remaining, partial
+spending in both assets, complete exhaustion and a claim racing the
+deadline. Include a delayed purchase, an interrupted multi-asset sweep
+and a failed personal-card rewrite. In every case account separately
+for spent amounts, fees, personal deliveries, donor returns and unresolved
+value. No unit may be delivered twice.
 
 ## Work toward a pilot
 

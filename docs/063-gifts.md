@@ -14,27 +14,18 @@ participating checkout without registration.
 >
 > **Needs attention** · Birthday · Card verified · **Review funding**
 >
-> **Awaiting use** · 2 cards · 1,500 sats · 10 Red credits
->
-> Community welcome · 500 sats + 10 Red credits · Returns if unused in 12 days
->
-> Conference · 1,000 sats · No expiry
->
-> **View accepted gifts** · **View history**
+> **Issuance receipts** · **Return receipts**
 
-Show original amounts for active unused gifts only in the outstanding
-summary. Separate Cash and each Clear mint and unit, even if display names
-match. Distinguish returnable gifts from permanent ones. Outstanding amounts
-are outside the giver's available balance. Exclude unfunded drafts, pending
-returns and accepted gifts. An empty page explains both actions and the
-risk of sharing a copyable card.
+Keep draft actions and the giver’s own receipts available. Do not offer
+individual post-handoff monitoring. Future [campaign summaries](068-gift-campaigns.md)
+can report aggregate spending, redemption and returns by asset.
 
 ## Giving a card
 
 [Create Gift Card](061-android-create-gift-card.md) opens the Android
-workflow. Let Alice assign a private label and choose a return policy.
-At activation show **Ready to give**, the exact acceptance deadline with
-time zone or **No expiry**, and a handoff summary she can share without
+workflow. Let Alice assign a private label and choose a fixed term.
+At activation show **Ready to give**, the exact expiry with
+time zone, and a handoff summary she can share without
 credentials. The deadline runs from activation even if she gives it away
 later. No handoff button or proof of delivery is required.
 
@@ -42,9 +33,7 @@ later. No handoff button or proof of delivery is required.
 | --- | --- | --- |
 | In progress | Preparing, awaiting card, verified | Resume the same gift or cancel before submission. |
 | In progress | Checking payment | Check each delivery. Keep the card. |
-| Active | Ready to give / awaiting use | View original receipt, terms and handoff instructions. |
-| Active | Checking an earlier payment at expiry | Wait for reconciliation. No manual recall. |
-| Accepted | Accepted | View original receipt only. |
+| Issued | Ready to give | View the original receipt, terms and handoff instructions. |
 | History | Returning | View confirmed and outstanding returns by asset. |
 | History | Returned | View return receipt, fees and amounts credited. |
 | History | Cancelled or draft expired | View closure and start a separate gift. |
@@ -55,10 +44,11 @@ policy, exact deadline and giver-visible milestones. Pair countdowns with
 absolute dates. Refresh on resume and at the deadline. Only server state
 can mark a gift returned. Show a stale-data notice offline.
 
-After acceptance show **Accepted** for both first payment and redemption.
-Never show Alice which occurred, who received it, the merchant, what was
-spent, remaining balances, subsequent purchases or registration status.
-Suppress recipient-side activity from giver notifications and exports too.
+Explain that unused and partially spent amounts return at the deadline
+unless redemption was secured in time. Show the donor their own confirmed
+credits and fees. Do not show individual purchases, live balances, the
+recipient’s identity or registration status. A donor may infer usage from
+their own return amount, particularly for a single gift.
 
 ## Receiving a card
 

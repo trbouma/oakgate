@@ -14,6 +14,23 @@ current features from future possibilities.
 
 <article class="oakgate-experience-preview" markdown>
 
+[![A bus follows a mountain road home after an earthquake](../assets/user-experiences/bus-home.svg)](bus-home.md)
+
+<div markdown>
+
+## The bus home on day 45
+
+Maya’s aid voucher expires in 30 days. The first bus home runs in 45.
+Explore how a proposed relief card could let her save the fare.
+
+[Compare Maya’s choices →](bus-home.md){ .md-button .md-button--primary }
+
+</div>
+
+</article>
+
+<article class="oakgate-experience-preview" markdown>
+
 [![Project OakGate and the shared Acorn foundation](../assets/user-experiences/meet-project-oakgate.png)](meet-project-oakgate.md)
 
 <div markdown>

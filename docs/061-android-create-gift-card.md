@@ -59,10 +59,10 @@ Check each total including fees before approval.
 ### 3. Review → Prepare gift
 
 Show the source wallet, what Bob receives, estimated fees, loss terms,
-draft deadline and [unused-gift policy](062-gift-lifecycle.md).
-Offer 7, 30 or 90 days from activation or no return. Review any return
-fees and explain that a first successful purchase or committed redemption
-ends return eligibility for all assets. Distinguish an unknown
+draft deadline and [return policy](062-gift-lifecycle.md).
+Offer 7, 30 or 90 days from activation. Explain return fees and that
+even after a purchase, the remaining balance returns unless Bob secures
+a personal-wallet redemption before expiry. Distinguish an unknown
 fee from zero. Let Alice edit or leave without creating anything.
 
 > **Prepare a separate wallet for this gift?**
@@ -132,7 +132,7 @@ activation of the verified credential.
 >
 > **View receipt** · **Done**
 
-Show the exact acceptance deadline and time zone, or **No expiry**.
+Show the exact expiry and time zone. Explain that partial use does not extend it.
 Keep Alice's receipt with the original amounts, fees, date and support
 reference. It proves what she gave. It grants no access to Bob's current
 balance, purchases, identity or claim status. Explain that the provider

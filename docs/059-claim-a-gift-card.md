@@ -10,9 +10,10 @@ inherits the gift's recovery phrase or earlier purchases.
 
 **Claiming means redeeming the remaining value.** This replaces the
 earlier proposal to bind the gift Acorn to Bob's account. The gift stays
-unbound for its entire life. A first purchase ends the unused-gift return
-policy but leaves the card usable. Redemption ends bearer use permanently.
-See [acceptance and returns](062-gift-lifecycle.md).
+unbound for its entire life. A purchase leaves the remaining balance
+available only until expiry. A valid redemption locked before the deadline
+ends bearer use and protects the transfer even if settlement finishes later.
+See [expiry and returns](062-gift-lifecycle.md).
 
 ## Choose the destination
 
@@ -72,9 +73,8 @@ redirects funds to the giver. A changed destination binding requires review,
 never automatic rerouting.
 
 The winner can resume by authenticated operation reference even after card
-revocation. Other claimants get a generic unavailable result. Alice sees
-only **Accepted**, without Bob's account, later activity or whether he
-registered. The provider can still observe the transfers.
+revocation. Other claimants get a generic unavailable result. Alice receives no
+claim notification or personal wallet details. The provider can still observe the transfers.
 
 Use the [shared settlement and retirement process](062-gift-lifecycle.md).
 No account key ever points to the gift owner. No gift keys, handles, records
@@ -83,7 +83,7 @@ apart from confirmed credits, and authentication bindings remain intact.
 
 ## Optional second tap
 
-After successful redemption offer **Reuse this card** or **Done**.
+After successful redemption offer **Use this card with my wallet** or **Done**.
 Authenticate the winning wallet holder and check the retired credential
 against this redemption before asking permission to overwrite. The old
 credential alone grants no authority. Refuse an unrelated active card.
