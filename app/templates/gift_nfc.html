@@ -2,10 +2,13 @@
 <h1 class="account-page-title">Gift cards</h1>
 <section class="wallet-panel nfc-panel" id="gift-pilot" data-csrf="{{ csrf }}">
   <p>Write and check an inactive card. No funds will move. Keep the card until funding and activation become available.</p>
-  <p role="status" aria-live="polite" id="gift-status">Open this page in an OakGate Android wallet with gift writing enabled.</p>
-  <div id="gift-launch" hidden>
-    <button type="button" class="primary-action nfc-action" id="gift-open">Open NFC</button>
-    <button type="button" class="secondary-action nfc-action" id="gift-cancel">Cancel</button>
+  <div id="gift-feedback">
+    <p role="status" aria-live="polite" id="gift-status">Open this page in an OakGate Android wallet with gift writing enabled.</p>
+    <div id="gift-launch" hidden>
+      <p id="gift-countdown" role="timer"></p>
+      <button type="button" class="primary-action nfc-action" id="gift-open" aria-describedby="gift-status gift-countdown">Open NFC</button>
+      <button type="button" class="secondary-action nfc-action" id="gift-cancel">Cancel</button>
+    </div>
   </div>
   <div id="gift-controls" hidden>
     <h2>Prepare a gift</h2>
@@ -37,5 +40,5 @@
   <a href="/account/cards">Back to NFC cards</a>
 </section>
 <script defer src="/static/wallet-nfc.js?v=3"></script>
-<script defer src="/static/gift-nfc.js?v=1"></script>
+<script defer src="/static/gift-nfc.js?v=2"></script>
 {% endblock %}

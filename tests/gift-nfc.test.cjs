@@ -7,9 +7,23 @@ const path = '/account/cards/gifts';
 
 function fixture(purpose = 'write') {
   const nodes = {}, listeners = {}, sent = [], requests = [];
+  let now = 0, serial = 0;
+  const timers = new Map();
+  function advance(ms) {
+    now += ms;
+    for (const [id, timer] of timers) {
+      if (timer.at <= now) {
+        timers.delete(id);
+        timer.callback();
+      }
+    }
+  }
   function element() {
     return {hidden: true, dataset: {}, events: {}, querySelectorAll: () => [],
-      addEventListener(type, cb) {this.events[type] = cb;}, cloneNode: element, append() {}};
+      addEventListener(type, cb) {this.events[type] = cb;}, cloneNode: element, append() {},
+      insertBefore(node, before) { node.parent = this; node.before = before; },
+      scrollIntoView(options) { this.scroll = options.block; },
+      focus() { this.focused = true; }};
   }
   const el = id => nodes[id] ??= element();
   const article = element(), button = element();
@@ -17,13 +31,17 @@ function fixture(purpose = 'write') {
   button.dataset.purpose = purpose;
   button.closest = tag => tag === 'article' ? article : button;
   article.querySelector = () => button;
+  article.querySelectorAll = () => [button];
+  button.remove = () => { button.removed = true; };
   el('gift-pilot').dataset.csrf = 'csrf-test';
   const location = {pathname:path, origin:'https://oakgate.safebox.dev'};
   const port = {postMessage: message => sent.push(message), close() {}};
   const window = {};
   window.top = window;
   const context = vm.createContext({window, location, isSecureContext:true, crypto, URLSearchParams,
-    document:{getElementById:el, createTextNode:text=>text}, setTimeout:()=>1, clearTimeout(){},
+    document:{getElementById:el, createTextNode:text=>text}, Date: {now: () => now},
+    setTimeout(callback, ms) { timers.set(++serial, {callback, at:now + ms}); return serial; },
+    clearTimeout(id) { timers.delete(id); }, confirm:()=>true,
     addEventListener:(name, fn)=>(listeners[name]??=[]).push(fn),
     async fetch(url, options) {
       requests.push([url, Object.fromEntries(options.body)]);
@@ -40,15 +58,18 @@ function fixture(purpose = 'write') {
     fire('message',{origin,ports:[port],data:''});
     reply('oakgate-wallet-v3');
   }
-  async function launch() {
+  async function begin() {
     connect();
     reply('oakgate-gift-v1');
     el('gift-controls').events.click({target:button});
     await new Promise(resolve=>setImmediate(resolve));
+  }
+  async function launch() {
+    await begin();
     el('gift-open').events.click();
     return sent.at(-1).split(':')[1];
   }
-  return {el, location, sent, requests, connect, reply, launch, fire};
+  return {el, begin, article, button, advance, location, sent, requests, connect, reply, launch, fire};
 }
 
 test('browser, wrong origin and earlier reader builds cannot offer writing', () => {
@@ -87,4 +108,45 @@ test('cancellation and ordinary wallet read events cannot verify gifts',async()=
     await f.reply(id+':gift_read:'+payload);
     assert.deepEqual(f.requests.map(r=>r[0]),[path+'/begin',path+'/cancel']);
   }
+});
+
+for (const purpose of ['write','verify','replace']) {
+  test(purpose+' centers the launch controls at the selected gift and expires on time', async () => {
+    const f = fixture(purpose);
+    await f.begin();
+    const panel = f.el('gift-feedback');
+    assert.equal(panel.parent, f.article);
+    assert.equal(panel.before, f.button);
+    assert.equal(panel.scroll, 'center');
+    assert.equal(f.el('gift-open').focused, true);
+    assert.equal(f.button.hidden, true);
+    assert.equal(f.el('gift-countdown').textContent, '15 seconds left to open NFC');
+    f.advance(14050);
+    assert.equal(f.el('gift-countdown').textContent, '1 second left to open NFC');
+    f.advance(950);
+    assert.equal(f.el('gift-launch').hidden, true);
+    assert.equal(f.button.hidden, false);
+    assert.match(f.el('gift-status').textContent, /expired/);
+    f.el('gift-open').events.click();
+    assert.equal(f.location.href, undefined);
+    assert.deepEqual(f.requests.map(r => r[0]), [path+'/begin', path+'/cancel']);
+  });
+}
+
+test('cancel clears the old timer and opening NFC preserves the native reader window', async () => {
+  const f = fixture('verify');
+  await f.begin();
+  f.advance(5000);
+  f.el('gift-cancel').events.click();
+  assert.equal(f.button.hidden, false);
+  await f.begin();
+  f.advance(10000);
+  assert.match(f.el('gift-countdown').textContent, /^5 seconds/);
+  f.el('gift-open').events.click();
+  assert.equal(f.el('gift-countdown').hidden, true);
+  f.advance(6000);
+  assert.equal(f.el('gift-launch').hidden, false);
+  assert.equal(f.requests.length, 3);
+  f.advance(29000);
+  assert.equal(f.el('gift-launch').hidden, true);
 });
