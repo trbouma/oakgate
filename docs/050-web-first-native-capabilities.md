@@ -15,6 +15,10 @@ The Android pilots already use this pattern for NFC. Passkeys, biometric
 approval, device management and an iOS client below are proposed work.
 This decision changes no running service, authentication policy or app.
 
+[Nearby payments over Bluetooth Low Energy](077-bluetooth-payments.md)
+explores how the same bridge could let a payer discover a wallet or POS
+request while preserving browser checkout and explicit payment approval.
+
 ## Where the responsibilities sit
 
 | Question | Responsible party | Boundary |
