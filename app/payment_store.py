@@ -9,6 +9,13 @@ class PaymentBusy(Exception):
     pass
 
 
+# The history checkpoint transfers ownership of a zap to the publisher.
+# Ordinary credits interrupted before completion still belong to settlement.
+_SETTLEMENT = """(state='waiting' OR (state='credited' AND (history_written=0 OR zap_id IS NULL))
+                  OR (state='complete' AND history_written=0))"""
+_PUBLICATION = "(state='credited' AND history_written=1 AND zap_id IS NOT NULL)"
+
+
 class PaymentStore:
     def __init__(self, custody):
         self.custody = custody
@@ -64,17 +71,28 @@ class PaymentStore:
             if db.execute(query, args).rowcount != 1:
                 raise PaymentBusy
 
-    def due(self):
+    def due(self, *, publication=False):
+        predicate = _PUBLICATION if publication else _SETTLEMENT
+        limit = 2 if publication else 8
+        now = time.time()
         with closing(self.custody.connect()) as db:
             return [row['id'] for row in db.execute(
-                "SELECT id FROM incoming_payments WHERE (state IN ('waiting','credited') OR (state='complete' AND history_written=0)) AND next_check<=? AND lease_until<? ORDER BY next_check LIMIT 8",
-                (time.time(), time.time()))]
+                f"SELECT id FROM incoming_payments WHERE {predicate} AND next_check<=? AND lease_until<? "
+                "ORDER BY next_check LIMIT ?", (now, now, limit))]
 
-    def claim(self, payment_id):
+    def claim(self, payment_id, *, publication=False, scheduled=False):
+        # Recheck the phase and schedule atomically. A different worker may
+        # have finished or rescheduled this payment since the due query.
+        predicate = _PUBLICATION if publication else _SETTLEMENT
         token = secrets.token_hex(16)
+        now = time.time()
+        query = f"UPDATE incoming_payments SET lease=?,lease_until=? WHERE id=? AND lease_until<? AND {predicate}"
+        args = [token, now+120, payment_id, now]
+        if scheduled:
+            query += " AND next_check<=?"
+            args.append(now)
         with closing(self.custody.connect()) as db, db:
-            changed = db.execute('UPDATE incoming_payments SET lease=?,lease_until=? WHERE id=? AND lease_until<?',
-                                 (token, time.time()+120, payment_id, time.time())).rowcount
+            changed = db.execute(query, args).rowcount
             if not changed:
                 raise PaymentBusy
         return token

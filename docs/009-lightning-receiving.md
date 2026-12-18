@@ -23,7 +23,7 @@ The bootstrap mint becomes the home mint for newly created Acorns. Incoming invo
 
 `OAKGATE_ZAP_RELAYS` is independent of the private bootstrap/home relay allowlist. It controls public receipt publication. Zap requests can supply additional public `wss://` relay destinations. OakGate limits their number, validates resolved public addresses at connection time, and rejects redirects and private-network destinations.
 
-The worker runs in the FastAPI app container; no new container or Redis queue is needed. Deploy with `./refresh-app.sh` after updating the checkout and settings. Keycloak does not restart. For an isolated restore or receiving maintenance, `OAKGATE_PAYMENTS_ENABLED=false` disables new invoices and the background worker. Paid invoices will wait until processing is re-enabled.
+Both workers run in the FastAPI app container and use the existing payment journal. Deploy with `./refresh-app.sh` after updating the checkout and settings. Keycloak does not restart. For an isolated restore or receiving maintenance, `OAKGATE_PAYMENTS_ENABLED=false` disables new invoices and both background workers. Paid invoices will wait until processing is re-enabled.
 
 ## Invoice compatibility
 
@@ -41,10 +41,10 @@ On 2026-10-18, a public capability check showed that `mint.safebox.dev` advertis
 2. The callback contains an encrypted, 15-minute snapshot of the recipient and metadata. A handle change cannot redirect that callback to another owner. Once a handle belongs to an active Acorn, it remains reserved to that owner; clearing or renaming the handle disables discovery at the old address.
 3. OakGate validates the amount and any signed kind-9734 request, including its recipient-key format, optional amount, event tags and LNURL. The signed social recipient may be any public key; the encrypted callback determines which Acorn is credited. Amounts must be whole sats within the configured limits. Callback comments of up to 255 characters are advertised and accepted. They are stored inside the encrypted payment journal and never appended to invoice metadata or the signed zap request. A zap's signed content is retained unchanged.
 4. It reserves a payment row, requests the mint quote, and saves the invoice, quote, mint keys and generated blinding secrets encrypted in SQLite **before returning the invoice**. Repeated identical zap requests reuse the unpaid invoice. A changed serialization of the same zap event is rejected so the description binding cannot silently change.
-5. The background worker polls the mint, normally every five seconds for unexpired invoices. Once payment is confirmed, it requests Cashu signatures for the saved outputs and unblinds them using Acorn's primitives.
+5. The settlement worker polls the mint, normally every five seconds for unexpired invoices. Once payment is confirmed, it requests Cashu signatures for the saved outputs and unblinds them using Acorn's primitives.
 6. OakGate calls Acorn’s `add_proofs_obj()` to prepare a native encrypted proof write, saves the opaque prepared result, then calls the same Acorn method to deliver and verify it on the home relay. Funds are credited directly to the user's Acorn.
 7. After credit, OakGate calls Acorn’s `add_tx_history()` to prepare and deliver an encrypted credit entry with verified home-relay readback. The entry contains the amount, invoice, payment time, and comment (or signed zap content). The exact signed event is saved before publication and reused on retries. Historical balance is left unknown rather than inferred from a later balance.
-8. For a zap, OakGate signs a receipt with its operator-owned service identity through Stroma, saves the exact event for retries, and uses Stroma to publish it to the configured relays and usable relay hints from the payer. Receipts retain the original signed request and invoice, recipient/event tags, and sender attribution. Only confirmed, credited payments reach this stage.
+8. For a zap, the publication worker signs a receipt with the operator-owned service identity through Stroma, saves the exact event for retries, and uses Stroma to publish it to the configured relays and usable relay hints from the payer. Receipts retain the original signed request and invoice, recipient/event tags, and sender attribution. Only confirmed, credited payments reach this stage.
 
 Users do not need an active browser or Google session. The balance page reads the Acorn again when refreshed. “Immediate” means automatic settlement shortly after confirmation, subject to worker load and mint/relay availability; it is not a synchronous credit guarantee.
 
@@ -185,8 +185,22 @@ wallet lease. An unpaid invoice or unreachable mint therefore does not lock the
 recipient's Acorn. Confirmed payment status is checkpointed before acquiring the
 wallet lease for issuance and Acorn proof/history delivery. Those mutations remain
 serialized; stored blinding material and exact prepared events are reused after
-a crash. Public zap publication runs after releasing the wallet lease, while
-retaining the payment lease and durable relay acknowledgments.
+a crash.
+
+Two independent workers check the existing journal once per second between
+batches. Settlement handles up to eight payments at a time, including unfinished
+history writes. Once a zap has both credit and history recorded, settlement
+releases its payment lease. The publisher claims a fresh payment lease and
+handles up to two receipts at a time, without acquiring a wallet lease. Slow
+public relays cannot occupy settlement slots. The configured mint polling
+interval still applies.
+
+For each incomplete publication, OakGate retries after 1, 2, 4, 8, 16 and 32
+minutes, then hourly until all relays acknowledge. It stores the retry count
+in the encrypted journal and reuses the same signed receipt. Only outstanding
+relays are retried. Existing pending receipts retain their scheduled time and
+acknowledgments and start the new backoff on their next unsuccessful attempt.
+A restart preserves this schedule. No schema change or new setting is needed.
 
 A busy wallet defers settlement for five seconds without treating ordinary
 contention as a warning. Other payment failures back off from 30 seconds to five

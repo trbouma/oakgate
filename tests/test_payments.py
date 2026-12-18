@@ -14,7 +14,7 @@ from acorn.secp import PrivateKey, PublicKey
 from acorn.stroma_compat import ExtendedNIP44Encrypt
 
 from app.config import AuthSettings
-from app.custody import CustodyStore, HandleTaken
+from app.custody import CustodyStore, HandleTaken, identity_key
 from app.main import create_app
 from app.payment_config import PaymentSettings, DEFAULT_MINT, DEFAULT_ZAP_RELAYS
 from app.payment_mint import CashuMint, MintCompatibilityError
@@ -98,13 +98,16 @@ class Publisher:
         return (self.home_ok and (self.history_ok or event['kind'] != 7377)) if private else self.public_ok
 
 
-def setup(tmp_path):
+OWNER = identity_key({'iss': 'https://fixture.invalid', 'sub': 'alice'})
+
+
+def setup(tmp_path, owner=OWNER):
     custody = CustodyStore(tmp_path, Fernet.generate_key())
     wallets = WalletService(custody)
     keys = Keys()
     material = {'nsec': keys.private_key_bech32(), 'npub': keys.public_key_bech32(), 'phrase': 'secret phrase', 'relay': wallets.default_relay}
-    custody.insert('owner', material, 'active')
-    custody.save_handle('owner', 'Alice')
+    custody.insert(owner, material, 'active')
+    custody.save_handle(owner, 'Alice')
     mint, publisher = Mint(), Publisher()
     original_wallet = wallets.backend.wallet
     def wallet_with_transport(material):
@@ -182,6 +185,10 @@ def test_zap_only_after_credit_same_event_on_retries(tmp_path):
         f.publisher.home_ok = True
         f.publisher.public_ok = False
         await f.service.process(pid)
+        assert not f.service.store.due()
+        assert f.service.store.due(publication=True) == [pid]
+        assert 'receipt' not in f.service.store.get(pid)
+        await f.service.publish_zap(pid)
         credited = f.service.store.get(pid)
         assert credited['state'] == 'credited'
         assert credited['proof_event']['id'] == proof_id
@@ -193,7 +200,7 @@ def test_zap_only_after_credit_same_event_on_retries(tmp_path):
         assert ['P', json.loads(raw)['pubkey']] in receipt['tags']
         assert bolt11.decode(original_invoice).description_hash == hashlib.sha256(raw.encode()).hexdigest()
         f.publisher.public_ok = True
-        await f.service.process(pid)
+        await f.service.publish_zap(pid)
         assert f.service.store.get(pid)['state'] == 'complete'
         assert f.mint.issued == 1
         public = [(relay, event) for relay, event, private in f.publisher.events if not private]
@@ -205,14 +212,14 @@ def test_zap_only_after_credit_same_event_on_retries(tmp_path):
 def test_address_ownership_and_callback_snapshot(tmp_path):
     async def run():
         f = setup(tmp_path)
-        f.custody.save_handle('owner', 'Another')
+        f.custody.save_handle(OWNER, 'Another')
         with pytest.raises(HandleTaken):
             f.custody.save_handle('someone-else', 'Alice')
         with pytest.raises(ValueError):
             f.service.discovery('Alice')
         await f.service.invoice(f.token, '13000')
         row = f.service.store.get(f.service.store.due()[0])
-        assert row['owner'] == 'owner'
+        assert row['owner'] == OWNER
         assert f.discovery['metadata'] == row['description']
         assert f.service.address('Another') == 'another@oakgate.example'
     asyncio.run(run())
@@ -279,7 +286,7 @@ def test_public_routes_limits_and_cors(tmp_path):
             assert any(row.get('comment') == 'hello' for row in rows)
             assert (await client.get(data['callback'], params={'amount':'1000','comment':'x'*256})).json()['status'] == 'ERROR'
             for i in range(28):
-                f.service.store.reserve('owner', {'amount': 1})
+                f.service.store.reserve(OWNER, {'amount': 1})
             assert (await client.get(data['callback'], params={'amount':'1000'})).json()['status'] == 'ERROR'
     asyncio.run(run())
 
@@ -329,6 +336,7 @@ def test_compatibility_mode_accepts_plain_invoice_and_publishes_receipt(tmp_path
         assert item['description_hash_bound'] is False
         f.mint.rows[item['quote']]['state'] = 'PAID'
         await f.service.process(pid)
+        await f.service.publish_zap(pid)
         assert f.service.store.get(pid)['state'] == 'complete'
         assert all(['description', raw] in event['tags'] for _, event, private in f.publisher.events if not private)
         assert PaymentSettings().require_description_hash is False
@@ -449,6 +457,8 @@ def test_native_acorn_history_and_restart_retry(tmp_path, monkeypatch, is_zap):
         restarted = PaymentService(f.wallets, 'https://oakgate.example', mint=f.mint)
         restarted.identity.publish_receipt = f.service.identity.publish_receipt
         await restarted.process(pid)
+        if is_zap:
+            await restarted.publish_zap(pid)
         done = restarted.store.get(pid)
         assert done['state'] == 'complete' and done['history_written']
         assert done['history_event']['id'] == first_id and f.mint.issued == 1
@@ -608,10 +618,10 @@ def test_social_zap_compatibility_credits_callback_wallet(tmp_path, hashed):
         assert bool(bolt11.decode(pr).description_hash) == hashed
         pid = f.service.store.due()[0]
         item = f.service.store.get(pid)
-        assert item['owner'] == 'owner' and item['description_hash_bound'] is False
+        assert item['owner'] == OWNER and item['description_hash_bound'] is False
         f.mint.rows[item['quote']]['state'] = 'PAID'
         await f.service.process(pid)
-        await f.service.process(pid)
+        await f.service.publish_zap(pid)
         result = f.service.store.get(pid)
         assert result['state'] == 'complete' and result['history_written']
         assert f.mint.issued == 1
@@ -636,7 +646,7 @@ def test_unpaid_poll_does_not_require_wallet_lease(tmp_path):
         f = setup(tmp_path)
         await f.service.invoice(f.token, '13000')
         pid = f.service.store.due()[0]
-        lease = f.custody.acquire('owner')
+        lease = f.custody.acquire(OWNER)
         try:
             await f.service.process(pid)
             item = f.service.store.get(pid)
@@ -648,7 +658,7 @@ def test_unpaid_poll_does_not_require_wallet_lease(tmp_path):
             assert f.service.store.get(pid)['paid_at']
             assert f.mint.issued == 0
         finally:
-            f.custody.release('owner', lease)
+            f.custody.release(OWNER, lease)
         await f.service.process(pid)
         assert f.service.store.get(pid)['state'] == 'complete'
         assert f.mint.issued == 1
@@ -664,24 +674,26 @@ def test_zap_retry_does_not_hold_wallet_lease(tmp_path):
         f.mint.rows[item['quote']]['state'] = 'PAID'
         unlocked = []
         async def publish(item, relay):
-            lease = f.custody.acquire('owner')
+            lease = f.custody.acquire(OWNER)
             unlocked.append(relay)
-            f.custody.release('owner', lease)
+            f.custody.release(OWNER, lease)
             return False
         f.service.identity.publish_receipt = publish
         await f.service.process(pid)
         assert f.service.store.get(pid)['history_written']
+        assert not unlocked
+        await f.service.publish_zap(pid)
         assert unlocked
         from unittest.mock import AsyncMock
         f.service.identity.publish_receipt = AsyncMock(return_value=True)
-        lease = f.custody.acquire('owner')
+        lease = f.custody.acquire(OWNER)
         try:
-            await f.service.process(pid)
+            await f.service.publish_zap(pid)
             assert f.mint.issued == 1
             assert f.service.store.get(pid)['state'] == 'complete'
             f.service.identity.publish_receipt.assert_awaited()
         finally:
-            f.custody.release('owner', lease)
+            f.custody.release(OWNER, lease)
     asyncio.run(run())
 
 
@@ -700,4 +712,85 @@ def test_payment_failure_backoff_survives_restart(tmp_path):
             next_check = db.execute('SELECT next_check FROM incoming_payments WHERE id=?', (pid,)).fetchone()[0]
         assert 55 < next_check - time.time() <= 60
         assert f.mint.issued == 0
+    asyncio.run(run())
+
+
+def test_blocked_zap_worker_does_not_delay_pos_settlement(tmp_path):
+    async def run():
+        f = setup(tmp_path)
+        await f.service.invoice(f.token, '13000', zap(f))
+        pid = f.service.store.due()[0]
+        f.mint.rows[f.service.store.get(pid)['quote']]['state'] = 'PAID'
+        await f.service.process(pid)
+        blocked = asyncio.Event()
+
+        async def stall(item, relay):
+            blocked.set()
+            await asyncio.Event().wait()
+
+        f.service.identity.publish_receipt = stall
+        workers = asyncio.create_task(f.service.run())
+        try:
+            async with asyncio.timeout(5):
+                await blocked.wait()
+                sale = await f.service.request_invoice(OWNER, 5, request_id='test-pos-receipt')
+                f.mint.rows[sale['quote']]['state'] = 'PAID'
+                while f.service.store.get(sale['id'])['state'] != 'complete':
+                    await asyncio.sleep(0.02)
+            assert f.service.store.get(pid)['state'] == 'credited'
+            assert f.mint.issued == 2
+        finally:
+            workers.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await workers
+        # Shutdown releases even an in-flight publication lease.
+        assert f.service.store.due(publication=True) == [pid]
+        assert not f.service.store.due()
+    asyncio.run(run())
+
+
+def test_zap_progressive_retries_preserve_acknowledgments(tmp_path):
+    from contextlib import closing
+
+    async def run():
+        f = setup(tmp_path)
+        await f.service.invoice(f.token, '13000', zap(f))
+        pid = f.service.store.due()[0]
+        f.mint.rows[f.service.store.get(pid)['quote']]['state'] = 'PAID'
+        await f.service.publish_zap(pid)
+        assert not f.publisher.events
+        await f.service.process(pid)
+        assert f.service.store.due(publication=True) == [pid]
+        # Simulate the previous release's partially published journal.
+        old = f.service.store.get(pid)
+        old['receipt'] = f.service.identity.receipt(old)
+        old['acknowledged'] = old['relays'][:1]
+        f.service.store.save(old)
+        sent = []
+
+        async def unavailable(item, relay):
+            sent.append((relay, item['receipt']['id']))
+            if relay == old['relays'][1]:
+                return True
+            raise TimeoutError()
+
+        for delay in (60, 120, 240, 480, 960, 1920, 3600, 3600):
+            service = PaymentService(f.wallets, 'https://oakgate.example', mint=f.mint)
+            service.identity.publish_receipt = unavailable
+            await service.process(pid)  # stale settlement job
+            await service.publish_zap(pid)
+            with closing(f.custody.connect()) as db:
+                next_check = db.execute('SELECT next_check FROM incoming_payments WHERE id=?', (pid,)).fetchone()[0]
+            assert delay - 5 < next_check - time.time() <= delay
+            assert not service.store.due(publication=True)
+            before = len(sent)
+            await service.publish_zap(pid, scheduled=True)  # stale publisher job
+            assert len(sent) == before
+        assert {event for _, event in sent} == {old['receipt']['id']}
+        assert [relay for relay, _ in sent].count(old['relays'][1]) == 1
+        assert all(relay != old['relays'][0] for relay, _ in sent)
+        await f.service.publish_zap(pid)
+        assert f.service.store.get(pid)['state'] == 'complete'
+        assert f.mint.issued == 1
+        assert [e['kind'] for _, e, private in f.publisher.events if private] == [7375, 7377]
     asyncio.run(run())

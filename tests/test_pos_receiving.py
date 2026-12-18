@@ -22,7 +22,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv('OAKGATE_SERVICE_NSEC', '31'*32)
     monkeypatch.setenv('OAKGATE_POS_ENABLED','true')
     monkeypatch.setenv('OAKGATE_POS_PUBLIC_URL','https://pos.example')
-    fixture = setup(tmp_path)
+    fixture = setup(tmp_path, owner='owner')
     service, mint = fixture.service, fixture.mint
     # setup() returns the payment service; use its real journal and fake mint.
     store = POSStore(service.wallets.store, 'https://pos.example')

@@ -7,6 +7,20 @@ activation, device key, session and signed POS operations. No wallet PIN or
 account token is passed to Android. The app needs an NFC phone with Android
 8 or later, Chrome and a writable NDEF-formatted card such as an NTAG215.
 
+## POS 0.8 native NFC sheet
+
+Payment, balance, record presentation, writing and verification use one
+foreground reader over the dimmed POS page. Cancel or use Back to leave
+the reader. Tapping the background does nothing. The sheet closes after
+card removal and the POS page reports the result.
+
+On a phone, first open a payment and cancel before tapping. Check that the
+amount stays on screen and that the reader can open again. Check all five
+actions in portrait and landscape with large text. The amount or record
+category must be readable, and the controls reachable by scrolling.
+Confirm that writing still requires **Write card** and a separate read-back.
+Use a disposable card and a test sale for these checks.
+
 ## Preserved pilot build
 
 The [signed APK](../releases/pos-0.6/oakgate-pos-0.6.apk) is the installation

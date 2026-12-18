@@ -157,6 +157,8 @@ def test_postgres_nfc_pin_replay_revocation_and_restart(pg):
     ('test_payments','test_payment_lease_and_expired_paid_recovery'),
     ('test_payments','test_completed_payment_backfills_history_without_minting'),
     ('test_payments','test_zap_only_after_credit_same_event_on_retries'),
+    ('test_payments','test_blocked_zap_worker_does_not_delay_pos_settlement'),
+    ('test_payments','test_zap_progressive_retries_preserve_acknowledgments'),
 ])
 def test_postgres_business_regressions(pg, request, module, name):
     import importlib

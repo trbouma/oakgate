@@ -128,9 +128,9 @@ class PaymentService:
             raise
         return item['invoice']
 
-    async def process(self, payment_id):
+    async def process(self, payment_id, *, scheduled=False):
         try:
-            token = self.store.claim(payment_id)
+            token = self.store.claim(payment_id, scheduled=scheduled)
         except PaymentBusy:
             return
         item = None
@@ -154,9 +154,11 @@ class PaymentService:
                     finally:
                         self.wallets.store.release(item['owner'], owner_lease)
                         owner_lease = None
-                # Public receipts use the service identity, not the user key.
-                phase = 'zap_receipt'
-                await self.finish(item, token)
+                # Credited zaps with durable history are now ready for publication.
+                # A completed legacy row needed only a history backfill.
+                if not item.get('zap') and item['state'] != 'complete':
+                    item['state'] = 'complete'
+                    self.store.save(item, token)
         except Busy:
             if item:
                 self.store.save(item, token, delay=5)
@@ -214,36 +216,65 @@ class PaymentService:
             item['history_written'] = True
             self.store.save(item, token)
 
-    async def finish(self, item, token):
-        if item['state'] == 'complete':
-            return  # History-only backfill must not republish an old receipt.
-        if item['zap']:
-            if 'receipt' not in item:
-                item['receipt'] = self.identity.receipt(item)
-                item['acknowledged'] = []
-                self.store.save(item, token)
-            # All configured/default relays plus safe client hints; retry failures
-            # independently. Publication failure never remints or recredits funds.
-            pending = [r for r in item['relays'] if r not in item['acknowledged']]
-            for start in range(0, len(pending), 4):
-                batch = pending[start:start+4]
-                results = await asyncio.gather(*(self.identity.publish_receipt(item, r) for r in batch), return_exceptions=True)
-                item['acknowledged'].extend(r for r, ok in zip(batch, results) if ok is True)
-                self.store.save(item, token)
-            if len(item['acknowledged']) != len(item['relays']):
-                self.store.save(item, token, delay=60)
+    async def publish_zap(self, payment_id, *, scheduled=False):
+        try:
+            token = self.store.claim(payment_id, publication=True, scheduled=scheduled)
+        except PaymentBusy:
+            return
+        try:
+            item = self.store.get(payment_id)
+            try:
+                async with asyncio.timeout(60):
+                    if await self.publish_pending(item, token):
+                        item['state'] = 'complete'
+                        self.store.save(item, token)
+                        return
+            except PaymentBusy:
                 return
-        item['state'] = 'complete'
-        self.store.save(item, token)
+            except Exception as exc:
+                logger.warning('Zap receipt retry id=%s error_type=%s', payment_id, type(exc).__name__)
+            # Persist separately from settlement failures. Older receipts start
+            # at one minute and retain their original event and acknowledgments.
+            attempts = min(item.get('zap_retry_count', 0) + 1, 7)
+            item['zap_retry_count'] = attempts
+            self.store.save(item, token, delay=min(60 * 2 ** (attempts - 1), 3600))
+        finally:
+            self.store.release(payment_id, token)
 
-    async def run(self):
+    async def publish_pending(self, item, token):
+        if 'receipt' not in item:
+            item['receipt'] = self.identity.receipt(item)
+            item['acknowledged'] = []
+            self.store.save(item, token)
+        pending = [r for r in item['relays'] if r not in item['acknowledged']]
+        for start in range(0, len(pending), 4):
+            batch = pending[start:start+4]
+            results = await asyncio.gather(*(self.identity.publish_receipt(item, r) for r in batch),
+                                           return_exceptions=True)
+            item['acknowledged'].extend(r for r, ok in zip(batch, results) if ok is True)
+            self.store.save(item, token)
+        return len(item['acknowledged']) == len(item['relays'])
+
+    async def _worker(self, *, publication):
+        process = self.publish_zap if publication else self.process
+        phase = 'zap_receipt' if publication else 'settlement'
         while True:
             try:
-                due = self.store.due()
-                await asyncio.gather(*(self.process(payment_id) for payment_id in due))
+                due = self.store.due(publication=publication)
+                results = await asyncio.gather(*(process(pid, scheduled=True) for pid in due),
+                                               return_exceptions=True)
+                for result in results:
+                    if isinstance(result, Exception):
+                        logger.warning('Payment job retry phase=%s error_type=%s', phase, type(result).__name__)
             except Exception as exc:
-                logger.warning('Payment worker retry error_type=%s', type(exc).__name__)
+                logger.warning('Payment worker retry phase=%s error_type=%s', phase, type(exc).__name__)
             await asyncio.sleep(1)
+
+    async def run(self):
+        # The application lifespan cancels and drains both tasks before DB shutdown.
+        async with asyncio.TaskGroup() as workers:
+            workers.create_task(self._worker(publication=False), name='payment-settlement')
+            workers.create_task(self._worker(publication=True), name='zap-publication')
 
 
 def error(reason):

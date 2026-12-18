@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.nfc.*;
 import android.nfc.tech.Ndef;
 import android.os.*;
-import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.*;
@@ -37,36 +36,16 @@ public final class CardActivity extends Activity {
         }
         id = intent.getData().getLastPathSegment();
         start = SystemClock.elapsedRealtime();
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER);
-        int pad = (int)(24 * getResources().getDisplayMetrics().density);
-        panel.setPadding(pad, pad, pad, pad);
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.reader);
-        panel.addView(icon);
-        prompt = new TextView(this);
-        prompt.setTextSize(23);
-        prompt.setGravity(Gravity.CENTER);
-        prompt.setPadding(0, pad, 0, pad/2);
-        prompt.setText(R.string.waiting);
-        panel.addView(prompt);
-        detail = new TextView(this);
-        detail.setGravity(Gravity.CENTER);
-        detail.setTextSize(17);
-        detail.setPadding(0, 0, 0, pad);
-        panel.addView(detail);
-        confirm = new Button(this);
-        confirm.setText(R.string.write);
-        confirm.setVisibility(View.GONE);
-        confirm.setFilterTouchesWhenObscured(true);
+        // Keep the verified reader in the foreground, with checkout visible behind it.
+        setContentView(R.layout.card_sheet);
+        prompt = findViewById(R.id.prompt);
+        detail = findViewById(R.id.detail);
+        confirm = findViewById(R.id.confirm);
         confirm.setOnClickListener(v -> enable());
-        panel.addView(confirm);
-        Button cancel = new Button(this);
-        cancel.setText(R.string.cancel);
-        cancel.setOnClickListener(v -> end("cancelled"));
-        panel.addView(cancel);
-        setContentView(panel);
+        findViewById(R.id.cancel).setOnClickListener(v -> end("cancelled"));
+        View sheet = findViewById(R.id.sheet);
+        sheet.setTranslationY(32 * getResources().getDisplayMetrics().density);
+        sheet.animate().translationY(0).setDuration(180).start();
     }
 
     @Override protected void onResume() {
@@ -108,13 +87,12 @@ public final class CardActivity extends Activity {
     private void enable() {
         if (done || !request.valid(SystemClock.elapsedRealtime())) { end("cancelled"); return; }
         confirm.setVisibility(View.GONE);
-        prompt.setText(R.string.title);
         switch (request.purpose) {
-            case "payment": detail.setText(getString(R.string.payment, request.label)); break;
-            case "record": detail.setText(getString(R.string.record, request.label)); break;
-            case "balance": detail.setText(R.string.balance); break;
-            case "write": detail.setText(R.string.hold); break;
-            case "verify": detail.setText(R.string.verify); break;
+            case "payment": prompt.setText(R.string.pay_title); detail.setText(getString(R.string.payment, request.label)); break;
+            case "record": prompt.setText(R.string.record_title); detail.setText(getString(R.string.record, request.label)); break;
+            case "balance": prompt.setText(R.string.balance_title); detail.setText(R.string.balance); break;
+            case "write": prompt.setText(R.string.write_title); detail.setText(R.string.hold); break;
+            case "verify": prompt.setText(R.string.verify_title); detail.setText(R.string.verify); break;
             default: end("unsupported"); return;
         }
         trace("Ready: " + request.purpose);
@@ -133,7 +111,10 @@ public final class CardActivity extends Activity {
         }
         if (!tapped.compareAndSet(false, true)) return;
         trace("Tag received");
-        handler.post(() -> detail.setText(R.string.checking));
+        handler.post(() -> {
+            prompt.setText(request.write ? R.string.writing : R.string.reading);
+            detail.setText(R.string.checking);
+        });
         String result;
         try { result = transact(tag); }
         catch (IOException | FormatException | SecurityException | IllegalStateException e) {
@@ -146,7 +127,8 @@ public final class CardActivity extends Activity {
     private void awaitRemoval(Tag tag, String response) {
         if (done) return;
         trace(response.contains(":") ? "Read accepted" : "Card operation finished");
-        detail.setText(R.string.remove);
+        prompt.setText(R.string.remove);
+        detail.setText(R.string.lift);
         boolean waiting;
         try {
             waiting = adapter.ignore(tag, 400, () -> end(response), handler);

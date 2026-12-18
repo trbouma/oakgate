@@ -1,0 +1,43 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true" android:background="#88000000"
+    android:clickable="true" android:focusable="false">
+
+    <ScrollView
+        android:id="@+id/sheet"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom" android:background="@drawable/sheet_surface">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center_horizontal"
+            android:padding="24dp">
+
+            <ImageView
+                android:layout_width="56dp" android:layout_height="56dp"
+                android:src="@drawable/tap_card" android:importantForAccessibility="no"/>
+            <TextView
+                android:id="@+id/prompt"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:gravity="center"
+                android:textSize="24sp" android:fontFamily="sans-serif-medium"
+                android:textColor="#EEF0E8" android:text="@string/waiting"
+                android:accessibilityLiveRegion="polite"/>
+            <TextView
+                android:id="@+id/detail"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:layout_marginBottom="12dp"
+                android:gravity="center" android:textSize="17sp"
+                android:textColor="#D6E4C3" android:lineSpacingExtra="3dp"
+                android:accessibilityLiveRegion="polite"/>
+            <Button
+                android:id="@+id/confirm" style="@style/ReaderButton"
+                android:filterTouchesWhenObscured="true" android:visibility="gone"
+                android:backgroundTint="#C3DC9F" android:textColor="#17200F"
+                android:text="@string/write"/>
+            <Button
+                android:id="@+id/cancel" style="@style/ReaderButton"
+                android:backgroundTint="#37412F" android:textColor="#EEF0E8"
+                android:text="@string/cancel"/>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

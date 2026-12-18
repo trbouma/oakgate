@@ -9,15 +9,22 @@
     <string name="confirm">Replace this card’s contents?</string>
     <string name="warning">This will overwrite the next writable NDEF card you tap. Use only the intended test card.</string>
     <string name="write">Write card</string>
-    <string name="hold">Hold the card still until writing finishes.</string>
+    <string name="hold">Hold the card against the phone until writing finishes.</string>
     <string name="verify">Tap the written card again to verify it.</string>
     <string name="waiting">Connecting to OakGate POS…</string>
-    <string name="title">OakGate POS</string>
-    <string name="remove">Remove the card from the phone.</string>
+    <string name="pay_title">Tap card to pay</string>
+    <string name="record_title">Present a record</string>
+    <string name="balance_title">Check card balance</string>
+    <string name="write_title">Tap card to write</string>
+    <string name="verify_title">Verify the card</string>
+    <string name="reading">Reading card…</string>
+    <string name="writing">Writing card…</string>
+    <string name="lift">Lift the card away to return to the POS.</string>
+    <string name="remove">Remove card</string>
     <string name="early">Remove the card. Tap only when prompted.</string>
     <string name="failed">No active POS request. Return to POS and retry.</string>
     <string name="checking">Keep the card still…</string>
-    <string name="payment">Tap a card to pay %1$s.\nNo PIN will be requested.</string>
+    <string name="payment">%1$s\nNo PIN will be requested.</string>
     <string name="record">Tap a card to present this record\n%1$s</string>
     <string name="balance">Tap a card to check its balance. Confirm on the next screen to display it.</string>
 </resources>
