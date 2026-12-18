@@ -58,10 +58,11 @@ deadline or remove return eligibility.
 
 ## First valid claimant wins
 
-Serialize confirmation with checkout, expiry, replacement and competing
-claims. Under lock recheck the server deadline, current credential,
+Serialize confirmation with checkout, incoming payments, expiry, replacement,
+[originator revocation](075-revocable-allocations.md) and competing claims.
+Reject confirmation if a return decision has already frozen the gift. Under lock recheck the server deadline, current credential,
 destination binding, reviewed balances and fees, session, consent and
-unsettled payments. If a debit is unresolved, wait for its outcome and
+unsettled payments. If a purchase or contribution is unresolved, wait for its outcome and
 refresh the review. Never spend the same value twice.
 
 In one database transaction consume the challenge, fix one winning personal

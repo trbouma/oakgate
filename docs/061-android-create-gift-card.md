@@ -178,7 +178,9 @@ an action. A missing response is never evidence that an operation failed.
   Define and rehearse a recovery or refund procedure before enabling funding.
 - **Lost card after submission** requires controlled review. Never
   automatically refund, replace, reclaim or create a second funded wallet.
-  After handoff the giver cannot revoke the gift.
+  For new [revocable allocations](075-revocable-allocations.md), disclose
+  recall before funding and at handoff. The giver can explicitly revoke
+  until redemption or expiry wins. Existing terms remain unchanged.
 
 ## Responsibilities and implementation order
 

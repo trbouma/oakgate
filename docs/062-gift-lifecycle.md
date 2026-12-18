@@ -1,20 +1,25 @@
-# Gift commitment, expiry, return and retirement
+# Gift commitment, revocation, expiry, return and retirement
 
-**062 · 15 December 2026 · Preferred design · No live worker or transfers**
+**062 · Updated 18 December 2026 · Preferred lifecycle design**
 
-**Spend or redeem before expiry.** Every new gift is time-limited.
-A purchase commits the gift and settles the amount spent. The deadline
-still applies to every remaining sat and Clear credit. At expiry OakGate
-returns the unswept remainder to the original funding wallet, even if
-the bearer spent some of it just moments earlier.
+[Two-way payments](074-two-way-allocation-cards.md) are live in the pilot.
+Personal redemption, [originator revocation](075-revocable-allocations.md)
+and automatic returns remain proposed.
+
+**A purchase settles the amount spent. Redemption secures the remainder.**
+For a revocable allocation the original giver can end bearer access
+before expiry, even after first use. Otherwise the fixed deadline ends
+access. Both triggers return what remains to the original funding wallet
+unless a personal wallet already won redemption.
 
 Alice gives Bob 100 sats and 10 Red credits for 30 days. Bob spends
-40 sats and 3 credits. Ignoring fees, there are two possible outcomes.
+40 sats and 3 credits. Ignoring fees, the first decision determines who receives the remainder.
 
-| What Bob does next | Bob’s personal wallet receives | Alice gets back |
+| What happens next | Bob’s personal wallet receives | Alice gets back |
 | --- | --- | --- |
-| Registers but leaves the balance on the card | Nothing | 60 sats and 7 credits |
-| Confirms redemption and wins the claim before expiry | 60 sats and 7 credits | Nothing |
+| Alice revokes before Bob redeems | Nothing | 60 sats and 7 credits |
+| Bob registers but leaves the balance on the card until expiry | Nothing | 60 sats and 7 credits |
+| Bob secures redemption before revocation or expiry | 60 sats and 7 credits | Nothing |
 
 ## What commitment means
 
@@ -22,10 +27,10 @@ The first confirmed positive purchase records acceptance for accounting.
 It never extends the deadline or protects the unspent portion from return.
 Registration, a balance check and an abandoned claim have no financial
 effect. A bearer may make repeated purchases without registering until
-expiry or exhaustion.
+revocation, expiry or exhaustion. Immediate redemption requires no purchase.
 
 **Redeem Gift Card** sweeps the entire remaining balance into a new or
-existing personal Acorn. The first valid claim recorded before expiry
+existing personal Acorn. The first valid claim recorded before revocation or expiry
 fixes the destination and revokes all copies of the bearer credential.
 A delayed transfer remains owed to that wallet. Confirm receipt for each
 asset before reporting completion. Only funds still in the gift and
@@ -51,8 +56,11 @@ that association through commitment and settlement so a login change
 cannot redirect a return. Never infer the donor from a card serial
 number, a current email address or the person presenting the card.
 
-Attribution grants no ongoing control over the gift. The donor can finish
-issuance and receive receipts for their own transfers. Defer individual
+Attribution alone grants no authority. For gifts issued under revocable
+terms, the original funding wallet may initiate a return through
+[Revoke and reclaim](075-revocable-allocations.md#revoke-and-reclaim).
+This action requires no tap and invalidates every copy. The donor can
+also finish issuance and receive receipts for their own transfers. Defer individual
 post-handoff tracking, including individual acceptance notifications in
 [Gifts](063-gifts.md). Keep bearer activity, identity and the destination
 of a claim private. [Gift campaigns](068-gift-campaigns.md) describe a
@@ -98,12 +106,10 @@ poll does not reset that clock. Classify inactivity independently of the
 amount remaining. Reconcile an apparently empty gift under the exhaustion
 rules below, regardless of how recently it was used.
 
-Dormancy is an observation only. A dormant bearer can spend or redeem
-until expiry. Recent activity never extends the term. No inactivity
-threshold, discretionary recall or separate dormancy return is required.
-A lost or overwritten card follows the same deadline as any other card.
-Never apply a new deadline retroactively to a gift issued under different
-terms or to funds already swept into a personal wallet.
+Dormancy is an observation only. It neither triggers a return nor limits
+the originator’s right to revoke. A lost or overwritten card keeps its
+original terms. Never add recall rights or change a deadline retroactively.
+Personal wallet balances are outside the gift lifecycle.
 
 ## The promise on the card
 
@@ -117,51 +123,51 @@ Give Alice a printable or handwritten handoff summary with the original
 amounts, participating checkout instructions, deadline and copy risk.
 No credential or private label belongs on the summary.
 
-> Spend what you need before the date shown. To keep what is left,
-> redeem the balance into your own wallet before the deadline. Registering
-> or spending some of the gift does not stop the rest from returning to
-> the donor. Anyone with a working copy can spend or claim it first.
+> The giver can cancel this gift before you redeem it. To keep the
+> remainder, redeem into your own wallet before cancellation or expiry.
+> Registration alone does not secure it. Anyone with a working copy can
+> spend or redeem first.
 
 | Event | Effect |
 | --- | --- |
 | Preparation, writing or funding | No bearer access until activation starts the term. |
-| First positive purchase | Mark committed. Keep the original expiry for every remaining asset. |
-| Further purchases, failed payments or balance checks | No deadline change. |
-| Payment reserved before expiry | Reconcile it before distributing the remainder. |
-| Valid redemption locked before expiry | Deliver all remaining assets to the winning wallet, even if some arrive later. |
-| Expiry without a winning claim | Block new activity. Return unused or partially used balances after reconciliation. |
+| First positive purchase | Record acceptance. Keep the deadline and agreed recall terms. |
+| Incoming payment | Add confirmed value under the same terms. Keep the original giver and deadline. |
+| Review, registration or balance check | No priority over another decision. |
+| Originator revokes an eligible allocation | Disable all copies immediately on commit. Reconcile earlier operations before returning the remainder. |
+| Valid redemption wins first | Deliver to the personal wallet even if some transfers finish later. Reject recall. |
+| Expiry wins first | Block new activity and return the reconciled remainder. |
 | Fully spent | Verify emptiness and retire as exhausted. No return transfer. |
 
-There is no discretionary recall. Restrict incoming transfers and top-ups
-during the pilot. Unexpected deposits require investigation before sweeping
-or closing. Never silently award unrelated value to the giver.
+Before an incoming payment, disclose that the original giver receives
+all unspent contributions on revocation or expiry. Require explicit
+acceptance. Investigate unexpected deposits separately.
 
 ## One decision under contention
 
 Store the original funder and stable wallet identity, immutable policy,
 activation and deadline, first acceptance, current credential generation,
-open debit reservations and one mutually exclusive disposition per gift.
-**Redeem** and **return** each fix one destination. **Exhausted** has
-no destination and initiates no transfer. A purchase never selects a
-redemption destination.
+open purchase and incoming reservations and one exclusive decision.
+Redemption selects the personal wallet. Return selects the origin wallet
+and records either expiry or originator revocation as its trigger.
 
-1. Serialize authorization, debit reservation, redemption and expiry on
-   the gift. Check authoritative server time under lock on every new
-   operation. At or after the deadline refuse new spending and redemption
-   even for a committed gift and even if the worker is down.
-2. Resolve every earlier debit reservation first. Honor a confirmed late
-   payment and subtract the actual debit and fees. Release a definitively
-   failed reservation. Keep unknown outcomes blocked for review. Once
-   settled, return the residual or check exhaustion if empty. Never reopen
-   checkout after expiry. An unconfirmed review reserves nothing.
-3. For [redemption](059-claim-a-gift-card.md) use the confirmed personal
-   destination. For expiry use the original funding wallet. Commit the
-   disposition, permanent credential revocation, invalidation of challenges
-   and durable transfer work together. Never do external I/O under the
-   database lock. If the destination is unavailable, retain the obligation
-   and block disbursement for review. A replacement login is insufficient.
+1. Serialize reservations, redemption, revocation and expiry on the
+   gift. Check server time under lock. At the deadline expiry wins
+   unless another decision already committed. A worker delay grants
+   no extra time.
+2. On revocation or expiry, freeze all copies, invalidate reviews and
+   challenges and queue durable reconciliation in the same transaction.
+   Earlier reservations can settle but cannot reopen access. An open
+   reservation blocks redemption and disbursement, never the freeze.
+3. Subtract confirmed purchases and fees, include confirmed contributions
+   once, release definitive failures and keep uncertain outcomes on hold.
+   After reconciliation, verify the residual or check exhaustion. Never
+   perform external transfers under the database lock.
+4. For [redemption](059-claim-a-gift-card.md), lock the confirmed personal
+   destination, invalidate bearer access and queue delivery atomically.
+   An unavailable destination requires review, never redirection.
 
-The first valid redemption decision before the deadline locks the winner
+The first valid redemption decision before revocation or expiry locks the winner
 even if the transfer completes later. This lock is distinct from the first
 financial receipt. While a delivery is delayed, failed or uncertain, keep
 the obligation with the winner. Never redirect it to the giver. A return
@@ -171,7 +177,7 @@ to the giver never counts as bearer acceptance.
 
 A gift starts with 5 sats, 8 Red credits and 8 Blue credits. Spending one
 sat records commitment. Spending the remaining Cash and all Red
-credits still leaves 8 Blue credits available until expiry. When the
+credits still leaves 8 Blue credits available while the gift remains active. When the
 bearer spends the last Blue credit, OakGate should retire the gift
 automatically as **exhausted**. No claim, expiry wait or return is required.
 
@@ -201,7 +207,7 @@ Use the same delivery process for redemption and return.
 
 1. Confirm the source inventory, outstanding receipts and reservations.
    Preserve Cash in sats and each Clear mint and exact unit separately.
-   Compare against the approved plan and known spending. Pause on discrepancies.
+   Include confirmed contributions and deduct settled spending and fees. Pause on discrepancies.
 2. Persist an intent per disposition and asset with a unique reference,
    gross amount, fees, expected net amount and destination. Disclose return
    fees and who pays at issuance. Require a valid fee policy and supported
@@ -242,12 +248,16 @@ and requires the actual fee when a fee-bearing payment settles. Uncertain
 payments keep their hold. Only verified delivery reduces an outstanding
 settlement obligation.
 
-PostgreSQL revision `0006_timed_gifts` supports these decisions in
+PostgreSQL revision `0006_timed_gifts` supports expiry, redemption and exhaustion in
 `app/gift_decisions.py`. It records a single destination and an encrypted
 breakdown of amounts owed and receipts. A worker can recover the balance
 still owed after partial delivery. The claim lock can precede acceptance
 evidence. An exhausted gift closes without a destination. The database
 continues to classify the underlying bearer wallet as pending and unbound.
+
+Revision 0006 cannot record an early originator return. See
+[075](075-revocable-allocations.md#shared-settlement-and-implementation-boundary)
+for the proposed policy and freeze required before rollout.
 
 The migration is explicit and PostgreSQL-only. The application still
 recognizes 0005. Stop writers and verify a restorable backup before the
@@ -277,25 +287,11 @@ recovers each delivery by reference and checks independent balances
 before retirement. No physical card, production relay or real funds
 participate.
 
-## What remains before a live POS purchase
+## What remains after the live payment pilot
 
-- **Issuance.** Bind a fresh phone read and a one-use approval to the
-  exact terms and generation. The internal card comparison alone cannot
-  establish freshness. Connect the restricted funding and activation
-  services and verify every receipt before enabling checkout.
-- **Checkout.** The POS Android reader currently accepts personal-card
-  records only. Route gift records separately for payments. Authenticate
-  the terminal, bind the merchant receipt, asset, amount and fee limit
-  to one reservation, dispatch through Acorn and reconcile the actual
-  outcome. Never route gift credentials into login or proof sharing.
-- **Settlement.** Connect the expiry scheduler, approved per-keyset
-  transfer intents, recovery journals and delivery evidence to the
-  decision transactions. The caller still supplies verified fees,
-  inventory and final settlement evidence. Test stopped workers, late
-  payments and restoration on the target PostgreSQL version.
-- **Personal redemption.** Authenticate the destination and consume a
-  fresh card challenge in the claim transaction. Exercise interruption
-  during the optional personal-card rewrite separately.
-
-The live pilot remains limited to preparing and verifying inactive cards.
-Installing 0006 alone neither funds a gift nor authorizes POS payments.
+[Milestone 074](074-two-way-allocation-cards.md) records issuance,
+funding, checkout and incoming transfers. The next lifecycle work is
+to authenticate personal redemption and originator revocation, enforce
+the winning decision across all payment paths, and integrate automatic
+settlement and retirement. Rehearse competing decisions, interrupted
+transfers and joint recovery before enabling these actions.

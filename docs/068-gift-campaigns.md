@@ -1,6 +1,6 @@
 # Gift campaigns and the destination of unspent balances
 
-**068 · Design proposal · No live campaigns, funding or automatic returns**
+**068 · Design proposal · No live campaigns or automatic returns**
 
 A community group wants to distribute 10,000 NFC cards at an event. People
 can spend anonymously or move their gift into a personal wallet. The group
@@ -12,7 +12,10 @@ Each gift still has its own Acorn, credential, deadline and settlement
 record. The [individual gift lifecycle](062-gift-lifecycle.md) defines
 when a balance is eligible for settlement. A campaign could also specify
 who receives that balance. Closing the campaign stops new issuance.
-It cannot recall cards or shorten their terms.
+Closing a campaign cannot recall cards or shorten their terms.
+[Individual originator revocation](075-revocable-allocations.md) is a
+separate proposal for gifts explicitly issued with that right and an
+originator return destination. It cannot override a promised beneficiary.
 
 ## Configurable disposition policies
 
@@ -251,7 +254,7 @@ whole gift from outstanding value merely because someone used it once.
 Do not provide a list of recipients, per-card activity, remaining bearer
 balances, redemption destinations or individual dormancy flags. Suppress
 small groups and granular time filters that would reveal a person's
-activity by comparing totals. A donor cannot initiate a recall.
+activity by comparing totals. Campaign summaries provide no bulk recall action.
 
 ## Reusing cards and handling dormancy
 

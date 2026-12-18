@@ -10,6 +10,14 @@ The NFC card presents a credential. The Acorn holds the funds.
 | Gift with incoming payments | The giver and other wallet holders | Spend, with personal redemption planned | Back to the original giver at expiry |
 | Collection card (proposal) | Donors | Present the card for donations only | To the designated organization |
 
+## Who can end an allocation early?
+
+[Revocable allocations](075-revocable-allocations.md) would let the
+original giver disable a card and reclaim the unspent balance, including
+later contributions, until a personal wallet wins redemption or the
+gift expires. These terms must be disclosed in advance. The live pilot
+does not grant this right to existing gifts.
+
 ## A Halloween collection box
 
 A charity gives volunteers NFC cards for a neighbourhood fundraiser.

@@ -34,6 +34,8 @@ later. No handoff button or proof of delivery is required.
 | In progress | Preparing, awaiting card, verified | Resume the same gift or cancel before submission. |
 | In progress | Checking payment | Check each delivery. Keep the card. |
 | Issued | Ready to give | View the original receipt, terms and handoff instructions. |
+| Issued | Revocable allocation | Review the original terms and choose **Revoke and reclaim**. |
+| History | Revoked · Settling payments | Card access has stopped. Wait for earlier purchases and contributions to settle. |
 | History | Returning | View confirmed and outstanding returns by asset. |
 | History | Returned | View return receipt, fees and amounts credited. |
 | History | Cancelled or draft expired | View closure and start a separate gift. |
@@ -44,8 +46,12 @@ policy, exact deadline and giver-visible milestones. Pair countdowns with
 absolute dates. Refresh on resume and at the deadline. Only server state
 can mark a gift returned. Show a stale-data notice offline.
 
-Explain that unused and partially spent amounts return at the deadline
-unless redemption was secured in time. Show the donor their own confirmed
+Explain when remaining balances return. For a
+[revocable allocation](075-revocable-allocations.md#revoke-and-reclaim),
+require confirmation before permanently disabling every copy. No physical
+tap is needed. An earlier redemption decision prevents recall. Otherwise
+revoke immediately on commit and settle the remainder separately.
+For gifts without this right, keep the original expiry terms. Show the donor their own confirmed
 credits and fees. Do not show individual purchases, live balances, the
 recipient’s identity or registration status. A donor may infer usage from
 their own return amount, particularly for a single gift.
