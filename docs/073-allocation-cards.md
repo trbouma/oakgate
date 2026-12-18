@@ -10,6 +10,9 @@ The NFC card presents a credential. The Acorn holds the funds.
 | Gift with incoming payments | The giver and other wallet holders | Spend, with personal redemption planned | Back to the original giver at expiry |
 | Collection card (proposal) | Donors | Present the card for donations only | To the designated organization |
 
+[Meet Mina and Ruth in The Little Orange Box](user-experiences/little-orange-box.md)
+or [explore the receive-only design](076-collection-cards.md).
+
 ## Who can end an allocation early?
 
 [Revocable allocations](075-revocable-allocations.md) would let the

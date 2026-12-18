@@ -14,6 +14,23 @@ current features from future possibilities.
 
 <article class="oakgate-experience-preview" markdown>
 
+[![A volunteer presents an orange card to a neighbour on Halloween](../assets/user-experiences/little-orange-box.jpg)](little-orange-box.md)
+
+<div markdown>
+
+## The Little Orange Box
+
+A volunteer, a neighbour and a Halloween collection box that fits in
+a pocket. How could Mina collect donations that only the pantry can use?
+
+[Join Mina at the door →](little-orange-box.md){ .md-button .md-button--primary }
+
+</div>
+
+</article>
+
+<article class="oakgate-experience-preview" markdown>
+
 [![A general admission wristband with 20 festival credits](../assets/user-experiences/concert.svg)](concert.md)
 
 <div markdown>
