@@ -126,6 +126,10 @@ class GiftFunding:
 
     async def submit(self, journal, giver, gift, leg, *, before_reserve=None):
         self._check(giver, gift, leg)
+        if leg.quote.unit == 'sat':
+            # Submission uses a freshly opened Acorn. Restore validation needs
+            # the mint mapping from its proofs before Acorn can reserve inputs.
+            await giver._load_proofs()
         return await giver.send_recoverable_funding(
             journal, leg.operation, leg.quote, recipient=self.destination, relay=self.relay,
             before_reserve=before_reserve)

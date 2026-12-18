@@ -37,6 +37,15 @@ def test_activate(cluster, lab, tmp_path, monkeypatch, assets, days, interrupt):
         mint.interrupt = False
     source, account, approval = asyncio.run(approved_batch(
         lab, tmp_path, assets, key=key, save=False, account=identity_key(user)))
+    # Production reopens the donor for submission, without the quote's proof cache.
+    open_wallet = wallets.wallet
+    def cold_wallet(material):
+        wallet = open_wallet(material)
+        if material == wallets.material['giver']:
+            wallet.known_mints = {}
+            wallet.proofs = []
+        return wallet
+    monkeypatch.setattr(wallets, 'wallet', cold_wallet)
     import_database(source().store.path, tmp_path / 'snapshot', admin, writers_stopped=True)
     pg.upgrade_timed_gifts(admin, 'runtime')
     ident = approval.funding.provision_id
