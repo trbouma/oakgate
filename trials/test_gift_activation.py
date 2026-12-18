@@ -191,11 +191,15 @@ def test_activate(cluster, lab, tmp_path, monkeypatch, assets, days, interrupt):
                     assert (await payer.post(path, data=fields)).status_code == 400
                     monkeypatch.setenv('OAKGATE_GIFT_RECEIVE', 'true')
                     assert (await payer.post(path, data=dict(fields, card_payload=wrong))).status_code == 400
-                    assert (await payer.post(path, data=dict(fields, amount='101'))).status_code == 400
+                    over = await payer.post(path, data=dict(fields, amount='96'))
+                    assert over.status_code == 400 and 'limit of 100 sats' in over.text
+                    over = await payer.post(path, data=dict(fields, asset=red, amount='3'))
+                    assert over.status_code == 400 and 'limit of 10 credits' in over.text
                     from app import gift_credit
                     with monkeypatch.context() as expired:
                         expired.setattr(gift_credit, '_now', lambda db: result.json()['deadline'])
-                        assert (await payer.post(path, data=fields)).status_code == 400
+                        closed = await payer.post(path, data=fields)
+                        assert closed.status_code == 400 and 'gift has expired' in closed.text
                     for asset in ('', red):
                         response = await payer.post(path, data=dict(fields, asset=asset))
                         assert response.status_code == 200, response.text

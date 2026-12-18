@@ -12,7 +12,7 @@ They can spend from that gift without gaining access to your wallet.
 !!! info "Where the pilot stands"
     The Android wallet can prepare, write, verify and fund a card.
     The pilot has tested Cash and Clear purchases at the point of sale.
-    Adding funds from a second wallet is an optional feature under test.
+    [Adding funds by NFC](two-way-payments.md) also worked for both balances in the pilot.
     Moving the balance into a personal wallet and automatically returning
     leftovers are planned features.
 
@@ -76,4 +76,4 @@ no personal shopping history. Large-scale distribution is still a proposal.
 
 [Explore the choices in The bus home on day 45](user-experiences/bus-home.md){ .md-button }
 
-[Read milestone 071 and the pilot test results](071-gift-card-milestone.md)
+[Read milestone 074 and the live pilot results](074-two-way-allocation-cards.md)

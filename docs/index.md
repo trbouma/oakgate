@@ -134,9 +134,11 @@ OakGate adds a managed experience around Acorn's capabilities. Safebox Web repre
 
 </div>
 
-## A gift you can tap to spend
+## One card, two ways to pay
 
-How could someone pay without a phone or account? [Follow a time-limited gift card](gift-cards.md) from a community group to a shop counter and see which parts are in pilot testing.
+Tap a gift card at a shop to spend Cash or community credits. Tap it
+against a friend’s phone to receive more. [Follow Sam’s card through both taps](two-way-payments.md)
+and see what happens to the balance at expiry.
 
 ## Start with what works today
 

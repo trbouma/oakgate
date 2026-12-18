@@ -550,8 +550,11 @@ async def prepare(request: Request):
                         raise PaymentInputError('Remove the comment and scan the gift card again.')
                     try:
                         offer = await gift_credit.review(request, owner, form)
-                    except Exception:
-                        raise PaymentInputError('Cannot add this amount to the gift. Check the card, expiry, balance and limits. No payment was sent.') from None
+                    except gift_credit.ReviewDeclined as exc:
+                        raise PaymentInputError(f'{exc} No payment was sent.') from None
+                    except Exception as exc:
+                        logger.warning('Gift review failed error_type=%s', type(exc).__name__)
+                        raise PaymentInputError('Could not prepare this gift payment. No payment was sent. Check your balance and try again.') from None
                     return request.app.state.templates.TemplateResponse(request=request, name='gift_credit.html',
                         context={**session, 'offer': offer})
                 from app.card_payments import resolve_card

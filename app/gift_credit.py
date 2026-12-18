@@ -26,6 +26,10 @@ from app.gift_storage import _open, card_fingerprint, read_approval
 from app.sessions import record_key
 
 
+class ReviewDeclined(ValueError):
+    """Only fixed, locally generated explanations are safe for the Send page."""
+
+
 def check(condition):
     if not condition:
         raise ValueError('Gift payment unavailable')
@@ -87,14 +91,25 @@ def _inspect(service, db, account, fingerprint, item):
     match = db.execute("""SELECT i.provision,p.owner,i.generation,i.origin_wallet FROM gift_nfc.issuance i
         JOIN bearer_provisions p ON p.id=i.provision
         WHERE i.fingerprint=? AND i.verified_at IS NOT NULL""", (fingerprint,)).fetchone()
-    check(match)
+    if not match:
+        raise ReviewDeclined('This gift card is not verified on this OakGate server.')
     ident, owner = match[0], match[1]
     row, gift = decisions._load(service, db, ident)
     check(match[2] == row['generation'] and match[3] == row['origin_wallet'])
     now = _now(db)
+    if now >= gift.deadline:
+        raise ReviewDeclined('This gift has expired.')
+    if gift.reservation:
+        raise ReviewDeclined('Another payment on this gift is still pending. Wait for it to settle.')
     check(gift.available(now) and not row['revoked_at'])
     asset = (item.get('mint', service.wallets.backend.mint), item.get('unit', 'sat'))
-    check(gift.balances.get(asset, 0) + item['amount'] <= service.limits.get(asset_key(item), 0))
+    limit = service.limits.get(asset_key(item), 0)
+    if not limit:
+        raise ReviewDeclined('This balance is not enabled for gifts. Choose a different balance.')
+    if gift.balances.get(asset, 0) + item['amount'] > limit:
+        unit = 'sats' if item['asset'] == 'cash' else 'credits'
+        raise ReviewDeclined(f'This payment would take the gift over its limit of {limit} {unit}. '
+                             'Check the card balance and try a smaller amount.')
     sender = _wallet(service, account, 'active')
     recipient = _wallet(service, owner, 'pending')
     check(recipient.pubkey_hex == read_approval(service, db, row['funder'], ident).funding.destination)
