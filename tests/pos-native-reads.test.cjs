@@ -3,7 +3,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const card=Buffer.alloc(188,42).toString('base64');
+const raw=Buffer.alloc(188,42);
+raw.write('OGC2');raw.writeUInt16BE(27,4);
+const card=raw.toString('base64');
 
 async function fixture(){
   const nodes={},events={},calls=[],messages=[];
@@ -33,7 +35,7 @@ async function fixture(){
   const signed=async(op,data)=>{
     calls.push({op,data});
     if(op==='receive-config')return {assets:[],currencies:[],cash_enabled:true};
-    if(op==='receive')return {state:'pending',code:'fixture',qr:'svg',amount:42,display_unit:'sats'};
+    if(op==='receive')return {state:'pending',request_key:data.request_key,code:'fixture',qr:'svg',amount:42,display_unit:'sats'};
     if(op==='record-start')return {request_id:'proof',qr:'svg',expires:Date.now()/1000+120};
     if(op==='card-pay')return {state:'submitted'};
     if(op==='card-balance')return {sats:123,clear:[]};
@@ -72,6 +74,7 @@ test('wrong purpose, cancellation, logout or replacement never pay',async()=>{
     if(mode==='new')await f.click('new-request');
     await f.reply(id+':'+(mode==='balance'?'balance':'payment')+':'+(mode==='malformed'?'AA==':card));
     await flush();assert.equal(f.calls('card-pay').length,0);
+    assert.equal(f.calls('receive').length,0);
   }
 });
 test('record proof keeps the request through Android and waits for Show Record',async()=>{
@@ -97,15 +100,14 @@ test('balance waits for confirmation and ignores a stale read',async()=>{
   assert.equal(f.calls('card-balance')[0].data.confirmed,'yes');
 });
 
-test('a gift tap uses the original pending QR and the same native card-pay request',async()=>{
+test('a native gift tap creates one request and pays that same receipt',async()=>{
   const f=await fixture(), id=await f.pay();
   const bytes=Buffer.alloc(100,9);
   bytes.write('OGG1');
   const payload=bytes.toString('base64');
   assert.equal(f.messages.at(-1),'payment:'+id+':42 sats');
-  assert.equal(f.calls('receive').length,1);
-  assert.equal(f.calls('receive')[0].data.mode,undefined);
-  assert.equal(f.el('receipt-code').hidden,false);
+  assert.equal(f.calls('receive').length,0);
+  assert.equal(f.el('receipt-code').hidden,true);
   await f.reply(id+':payment:'+payload);
   await flush();
   assert.equal(f.calls('card-pay').length,1);

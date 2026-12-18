@@ -10,7 +10,7 @@ function fixture(storage=new Map(), nfc=false) {
   ['receive-form','asset','currency','amount','terminal','create-request','error','retry-request','refresh-options','new-request','qr-copy'].forEach(make);
   make('terminal').querySelectorAll=()=>['create-request','amount','asset','currency','retry-request','new-request'].map(make);
   make('receive-form').elements={amount:make('amount'),asset:make('asset'),currency:make('currency'),quoted_rate:{value:'150000'}};
-  const context={window:{},document:{getElementById:make,createElement:()=>({}),head:{append:script=>script.onload()}},
+  const context={receiveSats:require('../app/static/receive-keypad.js').receiveSats,window:{},document:{getElementById:make,createElement:()=>({}),head:{append:script=>script.onload()}},
     Option:function(text,value){return {text,value,dataset:{}};},sessionStorage:{getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)},
     crypto:{randomUUID:()=>`request-number-${++counter}`},Event:function(){},addEventListener(){},matchMedia:()=>({matches:true}),
     setTimeout:fn=>{const id=++counter;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),
@@ -22,7 +22,10 @@ function fixture(storage=new Map(), nfc=false) {
   context.document.createElementNS=()=>({setAttribute(){},append(){}});
   if(nfc){context.window.isSecureContext=true;context.window.NDEFReader=class {constructor(){readers.push(this);}async scan(options){this.signal=options.signal;}};}
   vm.runInNewContext(fs.readFileSync('pos/static/receiving.js','utf8'),context);
-  return {nodes,make,timers,storage,readers,start:context.window.startPOSReceiving,submit:()=>make('receive-form').listeners.submit({preventDefault(){}})};
+  return {nodes,make,timers,storage,readers,start:(signed,terminal)=>context.window.startPOSReceiving(async(op,data)=>{
+    const result=await signed(op,data);
+    return op==='receive'?{request_key:data.request_key,amount:Number(data.amount),display_unit:'sats',...result}:result;
+  },terminal),submit:()=>make('receive-form').listeners.submit({preventDefault(){}})};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const config={cash_enabled:true,assets:[],currencies:[],currency:'SATS'};
@@ -60,7 +63,12 @@ test('detected receipts stop checking and offer a new request',async()=>{
   assert.equal(f.make('new-request').textContent,'New request');assert.equal(f.make('poll-progress').hidden,true);
 });
 
-const cardEvent=()=>({message:{records:[{recordType:'mime',mediaType:'application/vnd.oakgate.card',data:new DataView(new ArrayBuffer(200))}]}});
+function cardEvent(){
+  const bytes=Buffer.alloc(200);
+  bytes.write('OGC2');bytes.writeUInt16BE(39,4);
+  return {message:{records:[{recordType:'mime',mediaType:'application/vnd.oakgate.card',
+    data:new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)}]}};
+}
 test('NFC action hidden without browser support and shown for pending supported receipt',async()=>{
   for(const supported of [false,true]){
     const f=fixture(new Map(),supported);
@@ -119,4 +127,71 @@ test('unknown card failure does not unlock another debit attempt',async()=>{
   await f.make('pay-nfc').listeners.click();f.readers[0].onreading(cardEvent());await flush();
   assert.equal(f.make('pay-nfc').hidden,true);assert.equal(f.make('receipt-code').hidden,true);
   assert.match(f.make('pay-nfc-status').textContent,/could not be confirmed/);
+  const resumed=fixture(f.storage,true);
+  await resumed.start(async op=>op==='receive-config'?config:{state:'pending',code:'invoice',qr:'svg'},'terminal');
+  assert.equal(resumed.make('pay-nfc').hidden,true);
+  assert.equal(resumed.make('receipt-code').hidden,true);
+  assert.equal([...f.storage.values()][0].includes('card_payload'),false);
+});
+
+test('back, timeout and an invalid card leave the sale local',async()=>{
+  const f=fixture(new Map(),true), calls=[];
+  await f.start(async op=>op==='receive-config'?config:calls.push(op),'terminal');
+  f.make('amount').value='42';f.submit();await flush();
+  assert.equal(f.make('show-qr').hidden,false);
+  assert.equal(f.make('receipt-code').hidden,true);
+  await f.make('pay-nfc').listeners.click();
+  [...f.timers.values()][0]();
+  f.readers[0].onreading(cardEvent());
+  await f.make('pay-nfc').listeners.click();
+  const bad=cardEvent();bad.message.records[0].data.setUint8(0,0);
+  f.readers[1].onreading(bad);await flush();
+  assert.match(f.make('pay-nfc-status').textContent,/not an OakGate/);
+  f.make('new-request').listeners.click();
+  assert.equal(f.make('receive-form').hidden,false);
+  assert.equal(f.make('amount').value,'42');
+  assert.equal(f.storage.size,0);assert.deepEqual(calls,[]);
+});
+
+test('switching from scanning to QR ignores late taps and reuses one receipt for NFC',async()=>{
+  const f=fixture(new Map(),true), calls=[];
+  await f.start(async(op,data)=>{
+    if(op==='receive-config')return config;
+    calls.push([op,data.request_key]);
+    return op==='receive'?{state:'pending',code:'invoice',qr:'svg'}:{state:'submitted'};
+  },'terminal');
+  f.make('amount').value='42';f.submit();await flush();
+  await f.make('pay-nfc').listeners.click();
+  assert.equal(calls.length,0);
+  f.make('show-qr').listeners.click();f.make('show-qr').listeners.click();await flush();
+  f.readers[0].onreading(cardEvent());await flush();
+  assert.equal(calls.length,1);assert.equal(f.make('receipt-code').hidden,false);
+  await f.make('pay-nfc').listeners.click();f.readers[1].onreading(cardEvent());await flush();
+  assert.deepEqual(calls,[['receive',calls[0][1]],['card-pay',calls[0][1]]]);
+});
+
+test('Clear and fiat NFC only pay a matching pending receipt after a tap',async()=>{
+  for(const mode of ['clear','fiat','changed','offline','expired']){
+    const f=fixture(new Map(),true), calls=[];
+    const clear=mode==='clear';
+    await f.start(async(op,data)=>{
+      if(op==='receive-config')return config;
+      calls.push(op);
+      if(op==='card-pay')return {state:'submitted'};
+      if(mode==='offline')throw Error('offline');
+      return {state:mode==='expired'?'expired':'pending',amount:clear?2:mode==='changed'?999:1000,
+        display_unit:clear?'credits':'sats',code:'request',qr:'svg'};
+    },'terminal');
+    f.make('currency').value='CAD';
+    if(clear){
+      f.make('asset').value='aid';
+      f.make('asset').selectedOptions=[{text:'Aid · credits',dataset:{unit:'credits'}}];
+    }
+    f.make('amount').value=clear?'2':'1.50';f.submit();await flush();
+    assert.equal(f.make('receipt-amount').textContent,clear?'2 credits':(1000).toLocaleString()+' sats');
+    await f.make('pay-nfc').listeners.click();assert.deepEqual(calls,[]);
+    f.readers[0].onreading(cardEvent());await flush();
+    assert.deepEqual(calls,clear||mode==='fiat'?['receive','card-pay']:['receive']);
+    assert.equal(f.make('receipt-code').hidden,true);
+  }
 });

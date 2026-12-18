@@ -7,14 +7,20 @@ be on the same OakGate instance. It is disabled by default.
 ## At the counter
 
 1. Choose Cash or a Clear asset, enter the amount and select **Create request**.
-   The POS displays the usual QR code. For Clear, the gift must hold credits
+   On an NFC device, choose **Show QR code** or **Pay by NFC**. Other
+   terminals go straight to QR. For Clear, the gift must hold credits
    from the selected issuer in the requested unit.
-2. For either type of card, select **Pay by NFC** and present the card
-   when prompted. Keep the card still until prompted to remove it.
-   The reader never writes during a payment.
+2. For NFC, present the card when prompted and keep it still until asked
+   to remove it. The reader never writes during a payment. Going back,
+   stopping the reader or timing out before a supported tap creates no request.
 3. Wait for **Received** on the original receipt before delivering goods.
    If the outcome is uncertain, check that receipt before attempting another
    sale. Avoid scanning the QR and tapping a card concurrently.
+
+Choosing QR creates the request immediately. NFC waits for a card with
+a recognized format before creating the Lightning invoice or Clear request.
+OakGate then authenticates the card. A rejected card can therefore leave
+an outstanding request. Switching from a displayed QR to NFC reuses it.
 
 The signed terminal request carries the receipt key and card payload.
 OakGate retrieves the original payment code from the merchant's stored

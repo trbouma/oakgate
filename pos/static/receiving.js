@@ -3,15 +3,17 @@
   const $ = id => document.getElementById(id);
   let signed, current, timer, tick, generation = 0, code = '', storageKey, loaded = false, working = false, celebrated = false;
   let nfcController, nfcTimer, nfcBusy = false, receiptState, nfcAttemptKey;
-  const nfcSupported = () => !!window.posNativeNfc || (window.isSecureContext && 'NDEFReader' in window);
+  // A draft is local only. Never store card credentials in sessionStorage.
+  let draft = null, limits;
+  const nfcSupported = () => !!window.posNativeNfc || (window.isSecureContext && typeof window.NDEFReader === 'function');
   function stopNFC() { if(nfcController)nfcController.abort(); nfcController=null; clearTimeout(nfcTimer); $('stop-pay-nfc').hidden=true; }
   const labels = {pending:'Waiting for payment', unavailable:'Checking payment status', preparing:'Preparing request…',
     detected:'Payment detected — confirming in background', complete:'Received', expired:'Request expired',
     review:'Receipt needs review. Check transactions in OakGate.', unconfirmed:'Preparation could not be confirmed. No new request was created by retrying.'};
   function stop() { generation++; clearTimeout(timer); clearInterval(tick); }
-  function remember(value) {
+  function remember(value, attempted = false) {
     // Storage is required before submitting: reloads must retain the same idempotency key.
-    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
+    if (value) sessionStorage.setItem(storageKey, JSON.stringify(attempted ? {request:value, attempted:true} : value));
     else sessionStorage.removeItem(storageKey);
     current = value;
   }
@@ -39,6 +41,8 @@
   }
   function display(result) {
     receiptState=result.state;
+    $('show-qr').hidden=true;
+    $('new-request').className='';
     $('pay-nfc').hidden=!nfcSupported() || !result.code && !code || result.state!=='pending' || nfcBusy || nfcAttemptKey===current?.request_key;
     if(result.state!=='pending')stopNFC();
     $('receive-form').hidden=true; $('receipt').hidden=false;
@@ -48,7 +52,7 @@
     $('receipt-amount').textContent=result.amount ? `${Number(result.amount).toLocaleString()} ${result.display_unit}` : '';
     const received=['detected','complete'].includes(result.state);
     const ended=received || ['review','expired','unconfirmed'].includes(result.state);
-    $('receipt-code').hidden=!code || received || nfcAttemptKey===current?.request_key;
+    $('receipt-code').hidden=nfcBusy || !code || received || nfcAttemptKey===current?.request_key;
     $('new-request').textContent=ended ? 'New request' : 'Cancel';
     $('cancel-note').hidden=received;
     if (ended) {
@@ -91,6 +95,7 @@
   }
   async function options() {
     const config=await signed('receive-config',{});
+    limits=config;
     $('asset').replaceChildren(); $('currency').replaceChildren();
     if (config.cash_enabled) { const o=new Option('Cash',''); o.dataset.unit='sats'; $('asset').add(o); }
     for (const a of config.assets) { const o=new Option(`${a.display_name} · ${a.display_unit}`,a.id); o.dataset.unit=a.display_unit; $('asset').add(o); }
@@ -104,32 +109,88 @@
     $('create-request').disabled=!$('asset').options.length;
     if (config.clear_unavailable) $('error').textContent='Clear assets are temporarily unavailable. Refresh to try again.';
   }
-  async function submitExisting() {
+  async function submitExisting(choice) {
     stop(); code=''; display({state:'preparing'}); $('receipt-code').hidden=true;
     const run=generation;
     try {
       const result=await signed('receive',current);
-      if (run===generation && !display(result)) polling();
+      if (run!==generation) return;
+      if (choice && result.state==='pending' && (result.request_key!==current.request_key ||
+          Number(result.amount)!==choice.units || result.display_unit!==choice.unit || !result.code)) {
+        throw new Error('The payment request does not match the displayed sale.');
+      }
+      if (!display(result)) polling();
+      return result;
     } catch(error) {
       if (run!==generation) return;
+      if (choice) $('pay-nfc-status').textContent='No card payment sent. Check the request before tapping again.';
       $('receipt-status').textContent='Request not confirmed. Check this request again to safely retry.';
       $('retry-request').hidden=false; $('poll-progress').hidden=true;
       throw error;
     }
   }
+  function choosePayment(request) {
+    const {amount,asset,currency,quoted_rate}=request;
+    const converted=!asset && currency && currency!=='SATS';
+    // Same decimal rounding as the shared keypad. The server rechecks the quote.
+    const units=converted ? Number(receiveSats(amount,quoted_rate)) : Number(amount);
+    const min=asset ? 1 : (limits.cash_min ?? 1);
+    const max=asset ? limits.clear_max : limits.cash_max;
+    if ((!converted && !/^[1-9][0-9]{0,12}$/.test(amount)) ||
+        !Number.isSafeInteger(units) || units<min || units>max) {
+      throw new Error('Enter a valid amount within the receiving limits.');
+    }
+    const selected=asset ? $('asset').selectedOptions[0] : null;
+    const unit=asset ? selected.dataset.unit : 'sats';
+    draft={request,units,unit};
+    receiptState='choosing';
+    $('receive-form').hidden=true;
+    $('receipt').hidden=false;
+    $('receipt-name').textContent=asset ? selected.text : 'Cash';
+    $('receipt-amount').textContent=units.toLocaleString()+' '+unit;
+    $('receipt-status').textContent=(converted ? amount+' '+currency+' · ' : '')+'How would you like to receive payment?';
+    $('receipt-code').hidden=true;
+    $('cancel-note').hidden=true;
+    $('poll-progress').hidden=true;
+    $('retry-request').hidden=true;
+    $('show-qr').hidden=false;
+    $('pay-nfc').hidden=false;
+    $('new-request').textContent='Back to amount';
+    $('new-request').className='quiet';
+  }
   $('receive-form').addEventListener('submit',event=>{
-    event.preventDefault(); work(async()=>{
+    event.preventDefault();
+    if (draft || current) return;
+    work(async()=>{
       const form=$('receive-form');
-      remember({request_key:crypto.randomUUID(), amount:form.elements.amount.value,
-        asset:form.elements.asset.value, currency:form.elements.currency.value, quoted_rate:form.elements.quoted_rate.value});
+      const request={request_key:crypto.randomUUID(), amount:form.elements.amount.value,
+        asset:form.elements.asset.value, currency:form.elements.currency.value, quoted_rate:form.elements.quoted_rate.value};
+      if (nfcSupported()) return choosePayment(request);
+      remember(request);
       await submitExisting();
     });
   });
+  $('show-qr').addEventListener('click',()=>work(async()=>{
+    if (!draft) return;
+    stopNFC();
+    $('pay-nfc-status').textContent='';
+    remember(draft.request);
+    draft=null;
+    await submitExisting();
+  }));
   $('retry-request').addEventListener('click',()=>work(submitExisting));
   $('refresh-options').addEventListener('click',()=>work(options));
   $('new-request').addEventListener('click',()=>{
     if (working) return;
     stopNFC(); $('pay-nfc-status').textContent='';
+    if (draft) {
+      draft=null;
+      $('receipt').hidden=true;
+      $('receive-form').hidden=false;
+      $('error').textContent='';
+      return;
+    }
+    nfcAttemptKey=null;
     stop(); celebrated=false; remember(null); code=''; $('qr-copy').replaceChildren(); $('receipt').hidden=true; $('receive-form').hidden=false;
     $('amount').value=''; $('amount').dispatchEvent(new Event('input')); $('error').textContent='';
   });
@@ -138,27 +199,55 @@
     catch (_) { $('copy-note').textContent='Copy unavailable. Scan the QR code instead.'; }
   });
   $('pay-nfc').addEventListener('click',async()=>{
-    if(working || nfcBusy || !current || receiptState!=='pending' || !nfcSupported())return;
-    stopNFC(); const requestKey=current.request_key;
+    const choice=draft;
+    const requestKey=(choice?.request || current)?.request_key;
+    if(working || nfcBusy || nfcController || !requestKey || nfcAttemptKey===requestKey ||
+       (!choice && receiptState!=='pending'))return;
+    if(!nfcSupported()){
+      $('pay-nfc-status').textContent='NFC unavailable. Use the QR code instead.';
+      return;
+    }
     const controller=new AbortController(); nfcController=controller;
     const reader=window.posNativeNfc?.reader('payment',$('receipt-amount').textContent) ?? new window.NDEFReader();
     $('pay-nfc-status').textContent='Tap a card issued by this OakGate home to pay the displayed amount. No PIN is requested.';
     $('stop-pay-nfc').hidden=false;
     nfcTimer=setTimeout(()=>{stopNFC();$('pay-nfc-status').textContent='Card reading timed out.';},30000);
     reader.onreading=event=>{
-      if(nfcController!==controller || !current || current.request_key!==requestKey || receiptState!=='pending' || nfcAttemptKey===requestKey)return;
+      if(nfcController!==controller || working || nfcAttemptKey===requestKey)return;
+      if(choice ? draft!==choice : current?.request_key!==requestKey || receiptState!=='pending')return;
       const records=event.message?.records, record=records?.[0]; stopNFC();
       if(records?.length!==1 || record.recordType!=='mime' || !['application/vnd.oakgate.card','application/vnd.oakgate.gift'].includes(record.mediaType) || !record.data || record.data.byteLength<100 || record.data.byteLength>400){
         $('pay-nfc-status').textContent='This is not an OakGate payment card.';return;
       }
       const bytes=new Uint8Array(record.data.buffer,record.data.byteOffset,record.data.byteLength);
-      if(record.mediaType==='application/vnd.oakgate.gift' &&
-         (bytes.length!==100 || String.fromCharCode(...bytes.slice(0,4))!=='OGG1')){
+      // Native reads use the card MIME for either credential. Validate the
+      // public framing before requesting an invoice. Only OakGate authenticates it.
+      const prefix=String.fromCharCode(...bytes.slice(0,4));
+      const originLength=bytes[4]*256+bytes[5];
+      const gift=prefix==='OGG1' && bytes.length===100;
+      const personal=record.mediaType==='application/vnd.oakgate.card' &&
+        ['OGC1','OGC2'].includes(prefix) && originLength>0 && originLength<=200 &&
+        bytes.length===98+originLength+(prefix==='OGC2' ? 63 : 0);
+      if(!gift && !personal){
         $('pay-nfc-status').textContent='This is not an OakGate payment card.';return;
       }
       const payload=btoa(String.fromCharCode(...bytes));
-      nfcAttemptKey=requestKey; nfcBusy=true; $('pay-nfc').hidden=true; $('receipt-code').hidden=true;
+      nfcBusy=true;
       work(async()=>{
+        if (choice) {
+          remember(choice.request);
+          draft=null;
+          $('pay-nfc-status').textContent='Card read. Preparing payment…';
+          const receipt=await submitExisting(choice);
+          if (receipt?.state!=='pending' || document.hidden) {
+            $('pay-nfc-status').textContent='Card not charged. Check the request before continuing.';
+            return;
+          }
+        }
+        remember(current,true);
+        nfcAttemptKey=requestKey;
+        $('pay-nfc').hidden=true;
+        $('receipt-code').hidden=true;
         $('pay-nfc-status').textContent='Processing card payment…';
         try {
           const result=await signed('card-pay',{request_key:requestKey,card_payload:payload});
@@ -172,19 +261,24 @@
           if(error.code==='same-wallet') {
             // This rejection happens before reservation or debit. The original
             // receipt remains usable, so permit a different card without a new invoice.
+            remember(current);
             nfcAttemptKey=null;
             $('pay-nfc-status').textContent='This card belongs to the receiving wallet. Use a different card. No payment was sent.';
-            $('pay-nfc').hidden=receiptState!=='pending';
-            $('receipt-code').hidden=!code || ['detected','complete'].includes(receiptState);
           } else {
             $('pay-nfc-status').textContent='Card payment could not be confirmed. Check the paying wallet before trying another payment.';
           }
         }
-      }).finally(()=>{nfcBusy=false;});
+      }).finally(()=>{
+        nfcBusy=false;
+        if (nfcAttemptKey!==requestKey && receiptState==='pending' && code) {
+          $('pay-nfc').hidden=!nfcSupported();
+          $('receipt-code').hidden=false;
+        }
+      });
     };
     reader.onreadingerror=()=>{if(nfcController===controller){stopNFC();$('pay-nfc-status').textContent='Could not read the card. Try tapping again.';}};
     try {await reader.scan({signal:controller.signal});}
-    catch(_){if(nfcController===controller){stopNFC();$('pay-nfc-status').textContent='NFC unavailable. Check browser permissions or scan the QR code.';}}
+    catch(_){if(nfcController===controller){stopNFC();$('pay-nfc-status').textContent='NFC unavailable. Check browser permissions or use QR instead.';}}
   });
   $('stop-pay-nfc').addEventListener('click',()=>{stopNFC();$('pay-nfc-status').textContent='Card reading stopped.';});
   addEventListener('pagehide',()=>{stop();stopNFC();});
@@ -197,6 +291,14 @@
     signed=caller; storageKey='oakgate-pos-request:'+terminal;
     await options();
     const saved=sessionStorage.getItem(storageKey);
-    if (saved) { current=JSON.parse(saved); await work(submitExisting); }
+    if (saved) {
+      const entry=JSON.parse(saved);
+      current=entry.request || entry;
+      if (entry.attempted) {
+        nfcAttemptKey=current.request_key;
+        $('pay-nfc-status').textContent='Card payment attempted. Check the receipt before another payment.';
+      }
+      await work(submitExisting);
+    }
   };
 })();

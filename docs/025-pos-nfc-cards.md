@@ -236,10 +236,12 @@ the card holder’s wallet.
 
 ## Pay a POS request by NFC
 
-On a secure browser exposing Web NFC (typically Chrome on an NFC-capable Android
-device), the POS shows **Pay by NFC** beneath a pending request's QR code. Browser
-API availability is only a capability hint; permissions or missing hardware can
-still prevent scanning. Unsupported browsers keep the QR flow and hide the action.
+When the Android reader or Web NFC is available, the POS offers **Show QR
+code** and **Pay by NFC** after amount entry. Choosing QR creates a payment
+request immediately. Choosing NFC waits for a recognized card format before
+creating the request. Switching to NFC after showing a QR uses the pending
+request. Browser permissions or missing hardware can still prevent scanning.
+Unsupported browsers keep the QR flow and hide the action.
 
 The terminal operator selects Pay by NFC and the customer taps their card to pay
 the displayed amount. This first version requests no PIN. Possession of a valid,
