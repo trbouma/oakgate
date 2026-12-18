@@ -132,6 +132,8 @@ def test_activate(cluster, lab, tmp_path, monkeypatch, assets, days, interrupt):
                 with engine.connect() as db:
                     assert db.exec_driver_sql('SELECT activated_at FROM gift_lifecycle').scalar_one() is None
                 assert 'Review &amp; resume' in (await client.get(PATH)).text
+                with monkeypatch.context() as patch:
+                    await exercise_checkout(application, patch, assets, lab, engine, worker, raw, inactive=True)
                 mints[RED[0]].interrupt = False
                 attempt = await review()
             if assets == (CASH,):

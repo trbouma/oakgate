@@ -19,7 +19,7 @@ from trials.test_gift_settlement import CASH, RED, BLUE, RELAY, balances
 from trials.test_gift_nfc import ORIGIN
 
 
-async def exercise_checkout(application, monkeypatch, assets, lab, engine, worker, raw):
+async def exercise_checkout(application, monkeypatch, assets, lab, engine, worker, raw, *, inactive=False):
     wallets, mints, journal = lab
     monkeypatch.setenv('OAKGATE_GIFT_POS', 'true')
     monkeypatch.setenv('OAKGATE_GIFT_POS_CASH_FEE_CAP', '4')
@@ -114,13 +114,40 @@ async def exercise_checkout(application, monkeypatch, assets, lab, engine, worke
     token = pos.activate(key, public, **sign(pos.activation_challenge(key, public)))['session']
 
     async with AsyncClient(transport=ASGITransport(app), base_url=ORIGIN) as client:
-        async def call(op, **fields):
+        async def call(op, expected=200, **fields):
             body = json.dumps(fields, separators=(',', ':'))
             result = await client.post('/api/pos/v1/' + op, headers={'Authorization': 'Bearer ' + token},
                 json=dict(payload=body, **sign(pos.challenge(token, op, body))))
-            assert result.status_code == 200, result.text
+            if result.status_code != expected and failures:
+                raise failures[-1]
+            assert result.status_code == expected, result.text
             return result.json()
 
+        async def balance(card=raw, confirmed='yes', expected=200):
+            return await call('card-balance', expected=expected, confirmed=confirmed,
+                              card_payload=base64.b64encode(card).decode())
+
+        await balance(confirmed='no', expected=400)
+        await balance(b'OGG1' + bytes(96), expected=403)
+        state.gift_pos_enabled = False
+        try:
+            await balance(expected=403)
+        finally:
+            state.gift_pos_enabled = True
+        initial = await balance()
+        if inactive:
+            assert initial == dict(gift_status='inactive', deadline=None)
+            assert not invoices and not paid
+            return
+        assert set(initial) == {'gift_status', 'deadline', 'sats', 'clear'}
+        assert initial['gift_status'] == 'active' and initial['deadline'] > time.time()
+        assert initial['sats'] == (5 if CASH in assets else 0)
+        assert {(r['mint'], r['unit']): r['amount'] for r in initial['clear']} == {
+            a: '8' for a in assets if a != CASH}
+        with engine.connect() as db:
+            assert db.exec_driver_sql('SELECT accepted_at FROM gift_lifecycle').scalar_one() is None
+            assert not db.exec_driver_sql('SELECT count(*) FROM gift_reservations').scalar_one()
+        assert not invoices and not paid
         codes = {}
         async def receipt(asset, amount):
             key = secrets.token_hex(16)
@@ -175,10 +202,21 @@ async def exercise_checkout(application, monkeypatch, assets, lab, engine, worke
                 await gift_pos.reconcile_pending(state)
                 with engine.connect() as db:
                     assert db.exec_driver_sql('SELECT count(*) FROM gift_reservations WHERE outcome IS NULL').scalar_one() == 1
+                assert await balance() == dict(gift_status='pending', deadline=initial['deadline'])
                 await settle(merchant)
                 await gift_pos.reconcile_pending(state)
                 with engine.connect() as db:
                     assert db.exec_driver_sql('SELECT count(*) FROM gift_reservations WHERE outcome IS NULL').scalar_one() == 0
+            remaining = await balance()
+            assert remaining['deadline'] == initial['deadline']
+            if assets == (RED,):
+                assert remaining == dict(gift_status='exhausted', deadline=initial['deadline'])
+            else:
+                assert remaining['gift_status'] == 'active'
+                if asset == CASH:
+                    assert 0 < remaining['sats'] < initial['sats']
+                else:
+                    assert next(r for r in remaining['clear'] if r['mint'] == asset[0])['amount'] == '7'
             assert not personal_attempt(sale)
             assert paid[-1] == codes[sale]
             swaps = mints[asset[0]].count
@@ -221,6 +259,10 @@ async def exercise_checkout(application, monkeypatch, assets, lab, engine, worke
             await gift_pos.reconcile_pending(state)
             with engine.connect() as db:
                 assert db.exec_driver_sql('SELECT count(*) FROM gift_reservations WHERE outcome IS NULL').scalar_one() == 1
+        if assets == (CASH,):
+            with monkeypatch.context() as patch:
+                patch.setattr(gift_pos, '_now', lambda db: deadline)
+                assert await balance() == dict(gift_status='expired', deadline=deadline)
         from app import gift_decisions
         monkeypatch.setattr(gift_decisions, '_now', lambda db: deadline)
         assert await tap(await receipt(assets[0], 1)) == 'review'

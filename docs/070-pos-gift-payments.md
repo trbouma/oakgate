@@ -30,9 +30,22 @@ amount. The displayed QR and NFC share one payment request throughout.
 The existing merchant payment monitor determines when the POS shows success.
 
 The cashier has no gift-specific step. The two NFC formats remain
-distinguishable to software inspecting the tag. Only the payment reader
-accepts gift records. Pairing, personal balance checks and proofs keep
-their existing card requirements.
+distinguishable to software inspecting the tag. The payment and balance readers accept
+gift records. Pairing and record proofs still require personal cards.
+
+## Check a gift balance
+
+Choose **Available Balance**, tap the card, then select **Show available
+balance**. The POS shows the gift status and, after activation, the deadline
+in the terminal's local time. Use the asset selector to see Cash and each
+remaining Clear asset. Clear issuers and units remain distinct.
+
+OakGate calculates the active gift balance from confirmed funding less paid
+purchases and actual fees. An inactive, expired or fully spent card shows its
+status. During an unresolved purchase the amount stays hidden until OakGate
+can confirm the outcome. A balance check creates no invoice, reservation or
+first-use record. It does not disclose the donor or the donor's wallet balance.
+Select **Done** to clear the display. The result also clears after one minute.
 
 ## Pilot configuration
 
@@ -44,7 +57,7 @@ deployment. No automatic expiry returns, redemption or retirement worker
 is provided here. Use controlled low-value tests only.
 
 - Deploy both the wallet server and POS service. Install a POS build with
-  the new gift reader (0.7) signed with the existing POS key. The Android
+  gift payment and balance support (0.9) signed with the existing POS key. The Android
   wallet needs no change for checkout. Compatible Web NFC browsers can
   also read the gift MIME type.
 - Create a separate unprivileged LOGIN role for checkout. As schema owner,

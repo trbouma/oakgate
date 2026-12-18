@@ -115,3 +115,16 @@ test('a native gift tap creates one request and pays that same receipt',async()=
   assert.equal(f.calls('card-pay')[0].data.request_key,f.calls('receive')[0].data.request_key);
   assert.equal(f.calls('receive').length,1);
 });
+
+test('Android gift balance is bound to a confirmed lookup, never a payment',async()=>{
+  const f=await fixture(),bytes=Buffer.alloc(100);
+  bytes.write('OGG1');
+  await f.click('available-balance');
+  const id=f.messages.at(-1).split(':')[1];
+  await f.reply(id+':balance:'+bytes.toString('base64'));
+  assert.equal(f.calls('card-balance').length,0);
+  await f.click('card-balance-confirm');
+  assert.equal(f.calls('card-balance')[0].data.card_payload,bytes.toString('base64'));
+  assert.equal(f.calls('receive').length,0);
+  assert.equal(f.calls('card-pay').length,0);
+});

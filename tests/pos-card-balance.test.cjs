@@ -47,3 +47,33 @@ test('Clear failure shows cash with a warning, not an empty balance claim',async
  f.resolve({sats:0,local:null,clear:[],clear_unavailable:true});await pending;
  assert.equal(f.el('card-balance-asset').children.length,1);assert.match(f.el('card-balance-status').textContent,/temporarily unavailable/);assert.match(f.el('card-balance-sats').textContent,/0 sats/);
 });
+
+test('gift balances require confirmation, keep expiry visible and clear on dismissal',async()=>{
+ const f=fixture();
+ const event=f.read(),record=event.message.records[0],bytes=Buffer.alloc(100);
+ bytes.write('OGG1');record.mediaType='application/vnd.oakgate.gift';
+ record.data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ await f.click('available-balance');f.readers[0].onreading(event);
+ assert.equal(f.calls.length,0);assert.equal(f.el('card-balance-confirm').hidden,false);
+ const pending=f.click('card-balance-confirm');
+ assert.equal(f.calls[0].data.card_payload,bytes.toString('base64'));
+ f.resolve({gift_status:'active',deadline:Math.floor(Date.now()/1000)+600,sats:98,
+   clear:[{display_name:'Aid',display_unit:'credits',amount:'2'}]});await pending;
+ assert.equal(f.el('card-balance-local').textContent,'98');
+ const select=f.el('card-balance-asset');select.value='0';select.listeners.change();
+ assert.equal(f.el('card-balance-local').textContent,'2');
+ assert.match(f.el('card-balance-status').textContent,/Active gift.*Expires/);
+ await f.click('card-balance-close');assert.equal(f.el('card-balance-status').textContent,'');
+ await f.click('available-balance');bytes[0]=0;f.readers[1].onreading(event);
+ assert.equal(f.el('card-balance-confirm').hidden,true);
+ assert.equal(f.calls.length,1);
+});
+test('unavailable gift statuses never show an amount',async()=>{
+ for(const status of ['inactive','pending','expired','exhausted']){
+  const f=fixture();await f.click('available-balance');f.readers[0].onreading(f.read());
+  const pending=f.click('card-balance-confirm');f.resolve({gift_status:status,deadline:null});await pending;
+  assert.equal(f.el('card-balance-result').hidden,true);
+  assert.match(f.el('card-balance-status').textContent,/gift/i);
+  assert.equal(f.el('card-balance-close').textContent,'Done');
+ }
+});

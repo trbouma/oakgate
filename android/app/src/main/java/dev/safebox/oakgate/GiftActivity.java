@@ -18,7 +18,7 @@ public final class GiftActivity extends Activity {
     private final AtomicBoolean tapped = new AtomicBoolean();
     private NfcAdapter adapter;
     private GiftRequest request;
-    private TextView label;
+    private TextView prompt, label;
     private Button confirm, cancel;
     private long start;
     private String id;
@@ -36,30 +36,14 @@ public final class GiftActivity extends Activity {
         }
         id = intent.getData().getLastPathSegment();
         start = SystemClock.elapsedRealtime();
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER);
-        label = new TextView(this);
-        label.setGravity(Gravity.CENTER);
-        label.setTextSize(21);
-        label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        label.setPadding(32, 48, 32, 32);
+        NfcSheet.show(this);
+        prompt = findViewById(R.id.prompt);
+        label = findViewById(R.id.detail);
         label.setText(R.string.connecting);
-        panel.addView(label);
-        confirm = new Button(this);
-        confirm.setVisibility(View.GONE);
-        confirm.setFilterTouchesWhenObscured(true);
-        confirm.setText(R.string.gift_write);
+        confirm = findViewById(R.id.confirm);
         confirm.setOnClickListener(v -> arm());
-        panel.addView(confirm);
-        cancel = new Button(this);
-        cancel.setText(R.string.cancel);
+        cancel = findViewById(R.id.cancel);
         cancel.setOnClickListener(v -> end("cancelled"));
-        panel.addView(cancel);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(panel);
-        setContentView(scroll);
     }
 
     @Override protected void onResume() {
@@ -86,6 +70,7 @@ public final class GiftActivity extends Activity {
         if (!enabled) { end(adapter == null ? "unsupported" : "disabled"); return; }
         handler.postDelayed(() -> end("timeout"), request.expires - now);
         if (request.write) {
+            prompt.setText(R.string.write);
             label.setText(R.string.gift_confirm);
             confirm.setVisibility(View.VISIBLE);
         } else arm();
@@ -94,6 +79,7 @@ public final class GiftActivity extends Activity {
     private void arm() {
         if (done || !request.valid(SystemClock.elapsedRealtime())) { end("cancelled"); return; }
         confirm.setVisibility(View.GONE);
+        prompt.setText(R.string.gift_tap);
         label.setText(request.write ? R.string.gift_hold : R.string.gift_check);
         armed = true;
     }
@@ -114,11 +100,13 @@ public final class GiftActivity extends Activity {
             if (done) return;
             if ("confirm_overwrite".equals(result)) {
                 armed = false;
+                prompt.setText(R.string.overwrite_title);
                 label.setText(R.string.gift_warning);
                 confirm.setText(R.string.gift_overwrite);
                 confirm.setOnClickListener(v -> {
                     if (!request.confirmOverwrite(SystemClock.elapsedRealtime())) { end("cancelled"); return; }
                     confirm.setVisibility(View.GONE);
+                    prompt.setText(R.string.gift_tap);
                     label.setText(R.string.gift_retap);
                     tapped.set(false);
                     armed = true;
@@ -128,7 +116,8 @@ public final class GiftActivity extends Activity {
             }
             armed = false;
             cancel.setVisibility(View.GONE);
-            label.setText(getString(R.string.gift_remove, getString(outcome(result))));
+            prompt.setText(R.string.remove);
+            label.setText(outcome(result));
             // Keep the result legible even if the card is lifted immediately.
             // Return before the bridge deadline even if removal isn't detected.
             long now = SystemClock.elapsedRealtime();

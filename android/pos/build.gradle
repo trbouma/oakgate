@@ -5,13 +5,14 @@ plugins {
 android {
     namespace 'dev.safebox.oakgate'
     sourceSets.main.java.srcDir '../shared/src/main/java'
+    sourceSets.main.res.srcDir '../shared/src/main/res'
     compileSdk 35
     defaultConfig {
         applicationId 'dev.safebox.oakgate.pos'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '0.8'
+        versionCode 9
+        versionName '0.9'
     }
     buildTypes {
         debug {

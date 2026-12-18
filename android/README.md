@@ -16,6 +16,18 @@ Use **OakGate NFC Pilot** for the live test on oakgate.safebox.dev. The
 separately installed debug app can browse OakGate but cannot activate the
 native button. Chrome and NFC are required. Use test accounts and cards.
 
+## Wallet 0.5 and POS 0.9
+
+Both apps use the NFC bottom sheet in `shared/src/main`. On the wallet,
+check recipient reads for Send and Share, gift writing, overwrite confirmation,
+verification and the funding re-tap. Check Cancel, Back and large text.
+Use a disposable card for writes. A successful card match on the phone
+still needs server confirmation before the wallet shows a funded gift.
+
+POS 0.9 accepts gift cards for [balance checks](../docs/070-pos-gift-payments.md#check-a-gift-balance)
+and payments. Deploy the wallet server and POS service together for balance
+support. Both apps keep their existing application IDs and signing keys.
+
 ## Wallet 0.4 gift pilot
 
 [Phase 5C.4](../docs/067-android-gift-nfc.md) adds a dedicated inactive

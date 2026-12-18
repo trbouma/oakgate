@@ -67,7 +67,9 @@ result only once, on the visible original page, within 30 seconds.
 - **Pay with Android NFC** shows the receipt amount. A tap initiates payment
   without a PIN. Use a test receipt and card only when you intend to pay.
 - **Available Balance · Android NFC** reads a card. Select **Show available
-  balance** to request the balances.
+  balance** to request the balances. POS 0.9 also supports verified gift
+  cards when gift checkout is enabled. Check the deadline and each asset.
+  An inactive gift should show its status without an available amount.
 - **Request with Android NFC** shows the requested record category.
   **Show Record** remains a separate action.
 

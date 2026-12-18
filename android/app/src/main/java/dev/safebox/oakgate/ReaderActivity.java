@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.nfc.*;
 import android.nfc.tech.Ndef;
 import android.os.*;
-import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.*;
 
@@ -17,7 +16,7 @@ public final class ReaderActivity extends Activity {
     private long start;
     private boolean reading, done, enabled;
     private volatile boolean armed;
-    private TextView label;
+    private TextView prompt, label;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -30,23 +29,11 @@ public final class ReaderActivity extends Activity {
         }
         id = intent.getData().getLastPathSegment();
         start = SystemClock.elapsedRealtime();
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER);
-        label = new TextView(this);
-        label.setTextSize(21);
-        label.setGravity(Gravity.CENTER);
+        NfcSheet.show(this);
+        prompt = findViewById(R.id.prompt);
+        label = findViewById(R.id.detail);
         label.setText(R.string.connecting);
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.reader);
-        panel.addView(icon);
-        label.setPadding(32, 48, 32, 0);
-        panel.addView(label);
-        Button cancel = new Button(this);
-        cancel.setText(R.string.cancel);
-        cancel.setOnClickListener(v -> end("cancelled"));
-        panel.addView(cancel);
-        setContentView(panel);
+        findViewById(R.id.cancel).setOnClickListener(v -> end("cancelled"));
     }
 
     @Override protected void onResume() {
@@ -74,6 +61,7 @@ public final class ReaderActivity extends Activity {
         if (adapter == null) { end("unsupported"); return; }
         if (!enabled || !adapter.isEnabled()) { end("disabled"); return; }
         handler.postDelayed(() -> end("timeout"), Bridge.TIMEOUT - (now - start));
+        prompt.setText(bridge.isRecord() ? R.string.record_title : R.string.read_title);
         label.setText(bridge.isRecord() ? R.string.record : R.string.read);
         armed = true;
     }
@@ -88,7 +76,8 @@ public final class ReaderActivity extends Activity {
             value = "invalid_card";
         }
         String result = value;
-        label.setText(R.string.remove);
+        prompt.setText(R.string.remove);
+        label.setText(R.string.lift);
         boolean waiting;
         try {
             waiting = adapter.ignore(tag, 400, () -> end(result), handler);

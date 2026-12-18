@@ -6,7 +6,7 @@
   const message=text=>$('card-balance-status').textContent=text;
   function stop(){if(active){active.abort();active=null;}clearTimeout(timeout);}
   function clear(){
-    generation++;stop();payload=null;busy=false;visible=false;balances=null;
+    message('');generation++;stop();payload=null;busy=false;visible=false;balances=null;
     $('card-balance-asset').replaceChildren();
     $('card-balance-confirm').hidden=true;$('card-balance-confirm').disabled=false;
     $('card-balance-local').textContent='';$('card-balance-sats').textContent='';
@@ -27,10 +27,14 @@
     reader.onreading=({message:read})=>{
       if(run!==generation || active!==controller)return;
       const records=read?.records,r=records?.[0];stop();
-      if(records?.length!==1 || r.recordType!=='mime' || r.mediaType!=='application/vnd.oakgate.card' || !r.data || r.data.byteLength<100 || r.data.byteLength>400){
+      if(records?.length!==1 || r.recordType!=='mime' || !['application/vnd.oakgate.card','application/vnd.oakgate.gift'].includes(r.mediaType) || !r.data || r.data.byteLength<100 || r.data.byteLength>400){
         message('This is not an OakGate card. Cancel and try again.');return;
       }
       const bytes=new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength);
+      if(r.mediaType==='application/vnd.oakgate.gift' &&
+         (bytes.length!==100 || String.fromCharCode(...bytes.slice(0,4))!=='OGG1')){
+        message('Invalid gift card. Cancel and try again.');return;
+      }
       payload=btoa(String.fromCharCode(...bytes));
       message('Card read. Confirm to display its Cash and Clear balances on this terminal.');
       $('card-balance-confirm').hidden=false;
@@ -47,6 +51,12 @@
     try{
       const result=await signed('card-balance',{card_payload:card,confirmed:'yes'});
       if(run!==generation)return;
+      if(result.gift_status && result.gift_status!=='active'){
+        message(giftMessage(result));
+        $('card-balance-close').textContent='Done';
+        timeout=setTimeout(clear,60000);
+        return;
+      }
       if(!Number.isSafeInteger(result.sats) || result.sats<0)throw Error();
       balances=result;
       const select=$('card-balance-asset');select.replaceChildren();
@@ -63,18 +73,36 @@
     }catch(_){if(run===generation)message('Balance unavailable. The card may be expired, revoked or unverified, or the wallet may be busy. Cancel and tap again.');}
     finally{if(run===generation){busy=false;$('card-balance-confirm').hidden=true;}}
   });
+  function giftMessage(result){
+    const labels=new Map([
+      ['inactive','Inactive gift · No balance available for spending'],
+      ['active','Active gift'],['expired','Expired gift · No spendable balance'],
+      ['pending','Gift payment pending · Balance temporarily unavailable'],
+      ['exhausted','Fully spent gift · No balance remaining']
+    ]);
+    const label=labels.get(result.gift_status);
+    if(!label)throw Error();
+    if(!result.deadline)return label;
+    const date=new Date(result.deadline*1000);
+    return label+' · '+(date.getTime()<=Date.now()?'Expired ':'Expires ')+date.toLocaleString();
+  }
   function renderBalance(){
     if(!balances)return;
     const value=$('card-balance-asset').value;
     if(value==='cash'){
-      $('card-balance-local').textContent=balances.local ? `${balances.local.symbol}${balances.local.amount} ${balances.local.code}` : 'Local currency unavailable';
-      $('card-balance-sats').textContent=`₿ ${balances.sats.toLocaleString()} sats`;
+      if(balances.gift_status){
+        $('card-balance-local').textContent=balances.sats.toLocaleString();
+        $('card-balance-sats').textContent='sats';
+      }else{
+        $('card-balance-local').textContent=balances.local ? `${balances.local.symbol}${balances.local.amount} ${balances.local.code}` : 'Local currency unavailable';
+        $('card-balance-sats').textContent=`₿ ${balances.sats.toLocaleString()} sats`;
+      }
     }else{
       const asset=(balances.clear || [])[Number(value)];if(!asset)return;
       $('card-balance-local').textContent=BigInt(asset.amount).toLocaleString();
       $('card-balance-sats').textContent=asset.display_unit;
     }
-    message(balances.clear_unavailable ? 'Clear balances are temporarily unavailable.' : 'Available balance');
+    message(balances.gift_status ? giftMessage(balances) : balances.clear_unavailable ? 'Clear balances are temporarily unavailable.' : 'Available balance');
   }
   $('card-balance-asset').addEventListener('change',renderBalance);
   $('card-balance-close').addEventListener('click',clear);

@@ -37,15 +37,12 @@ public final class CardActivity extends Activity {
         id = intent.getData().getLastPathSegment();
         start = SystemClock.elapsedRealtime();
         // Keep the verified reader in the foreground, with checkout visible behind it.
-        setContentView(R.layout.card_sheet);
+        NfcSheet.show(this);
         prompt = findViewById(R.id.prompt);
         detail = findViewById(R.id.detail);
         confirm = findViewById(R.id.confirm);
         confirm.setOnClickListener(v -> enable());
         findViewById(R.id.cancel).setOnClickListener(v -> end("cancelled"));
-        View sheet = findViewById(R.id.sheet);
-        sheet.setTranslationY(32 * getResources().getDisplayMetrics().density);
-        sheet.animate().translationY(0).setDuration(180).start();
     }
 
     @Override protected void onResume() {

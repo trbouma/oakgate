@@ -11,7 +11,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".CardActivity" android:theme="@style/PosReaderTheme" android:exported="true"
+        <activity android:name=".CardActivity" android:theme="@style/NfcSheetTheme" android:exported="true"
             android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

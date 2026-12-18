@@ -56,11 +56,11 @@ final class Bridge {
         boolean valid(long now) { return !cancelled && now < expires; }
 
         String verify(int count, boolean mime, byte[] type, byte[] raw) {
-            if (purpose.equals("payment") && Arrays.equals(type, GIFT_MIME.getBytes(StandardCharsets.US_ASCII))) {
+            if ((purpose.equals("payment") || purpose.equals("balance")) && Arrays.equals(type, GIFT_MIME.getBytes(StandardCharsets.US_ASCII))) {
                 if (count != 1 || !mime
                         || raw.length != 100 || raw[0]!='O' || raw[1]!='G' || raw[2]!='G' || raw[3]!='1')
                     return "mismatch";
-                return "payment:" + Base64.getEncoder().encodeToString(raw);
+                return purpose + ":" + Base64.getEncoder().encodeToString(raw);
             }
             if (write || count != 1 || !mime || !Arrays.equals(type, MIME.getBytes(StandardCharsets.US_ASCII))
                     || raw.length < 100 || raw.length > 400) return "mismatch";

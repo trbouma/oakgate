@@ -6,12 +6,12 @@
     <string name="unavailable">Chrome unavailable. Reopen OakGate NFC.</string>
     <string name="association">Home association unavailable. Use browser NFC.</string>
     <string name="cancel">Cancel</string>
-    <string name="read">OakGate · Payment recipient\n\noakgate.safebox.dev\n\nHold the card near your phone.\nNo payment will be sent.\n</string>
-    <string name="connecting">Connecting to OakGate. Keep the card away until prompted.</string>
-    <string name="remove">Remove the card from your phone.</string>
-    <string name="record">OakGate · Record recipient\n\noakgate.safebox.dev\n\nHold the card near your phone. Review the recipient before sharing.</string>
-    <string name="gift_write">Write gift card</string>
-    <string name="gift_confirm">OakGate · Gift card\n\noakgate.safebox.dev\n\nWrite an inactive credential to one NFC card? Existing data requires separate confirmation. No funds will move. Keep the card away until prompted.</string>
+    <string name="read">oakgate.safebox.dev\nHold the card near your phone.\nNo payment will be sent.</string>
+    <string name="connecting">Keep the card away until prompted.</string>
+    <string name="remove">Remove card</string>
+    <string name="record">oakgate.safebox.dev\nHold the card near your phone. Review the recipient before sharing.</string>
+    <string name="write">Write gift card</string>
+    <string name="gift_confirm">oakgate.safebox.dev\nWrite an inactive gift to one NFC card? Existing data requires separate confirmation. No funds will move. Keep the card away until prompted.</string>
     <string name="gift_hold">Hold the card steady against your phone while OakGate writes and checks it.</string>
     <string name="gift_check">Hold the same gift card against your phone to verify it. No data will be written.</string>
     <string name="gift_warning">Remove the card. It contains data.\n\nOverwriting replaces all NFC records on this card. You could lose access to a wallet or funds. Only continue if you own this card and no longer need its contents.</string>
@@ -27,5 +27,10 @@
     <string name="gift_occupied">Other data detected. Nothing was overwritten.</string>
     <string name="gift_mismatch">Card did not match. Check the same card before retrying.</string>
     <string name="gift_unconfirmed">Could not confirm the result. Verify the same card before retrying.</string>
-    <string name="gift_remove">%1$s\n\nRemove the card now.</string>
+    <string name="waiting">Connecting to OakGate…</string>
+    <string name="read_title">Payment recipient</string>
+    <string name="record_title">Record recipient</string>
+    <string name="gift_tap">Tap the card</string>
+    <string name="overwrite_title">Replace card contents?</string>
+    <string name="lift">Lift the card away to return to your wallet.</string>
 </resources>

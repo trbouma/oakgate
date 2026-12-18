@@ -125,7 +125,10 @@ public class IssuanceTest {
         byte[] gift = new byte[100];
         System.arraycopy("OGG1".getBytes(), 0, gift, 0, 4);
         byte[] mime = Bridge.GIFT_MIME.getBytes();
-        for (String purpose : Arrays.asList("balance", "record", "verify", "write")) {
+        Bridge.Request balance = new Bridge.Request(id, "balance", "balance", null, 500);
+        assertEquals("balance:" + Base64.getEncoder().encodeToString(gift), balance.verify(1, true, mime, gift));
+        assertEquals("mismatch", balance.verify(2, true, mime, gift));
+        for (String purpose : Arrays.asList("record", "verify", "write")) {
             Bridge.Request req = new Bridge.Request(id, purpose, "42 sats", raw, 500);
             assertEquals("mismatch", req.verify(1, true, mime, gift));
         }
@@ -137,6 +140,7 @@ public class IssuanceTest {
         assertEquals("mismatch", read.verify(1, false, mime, gift));
         assertEquals("payment:" + Base64.getEncoder().encodeToString(gift), read.verify(1, true, mime, gift));
         gift[3] = '2';
+        assertEquals("mismatch", balance.verify(1, true, mime, gift));
         assertEquals("mismatch", read.verify(1, true, mime, gift));
     }
 }

@@ -8,6 +8,7 @@ import time
 import bolt11
 
 from app import gift_decisions as decisions
+from app.clear_balances import payment_assets
 from app.card_federation import claim_attempt, save_attempt
 from app.gift_reservations import CheckoutWriter
 from app.gift_settlement import _now
@@ -46,6 +47,60 @@ def _terminal(db, actor):
         WHERE t.id=? AND t.owner=? AND t.wallet_id=? AND t.revoked IS NULL AND t.activated IS NOT NULL
         AND w.wallet_id=t.wallet_id AND w.status='active'""",
         (actor['id'], actor['owner'], actor['wallet_id'])).fetchone())
+
+
+def balance_snapshot(state, actor, raw, *, limit=True):
+    """Read only the gift ledger. Never use donor balances or start settlement."""
+    service = state.gift_provisioning
+    if limit:
+        with closing(service.store.connect()) as db, db:
+            _terminal(db, actor)
+            POSStore._limit(db, 'card-balance:' + actor['id'], 60, 3600)
+    with closing(CheckoutWriter(service.store, os.environ['OAKGATE_GIFT_POS_URL'])) as writer, \
+            closing(writer.connect()) as db, db:
+        _terminal(db, actor)
+        card = db.execute("""SELECT i.provision,l.activated_at,
+            l.deadline,l.disposition,l.revoked_at,l.retired_at FROM gift_nfc.issuance i
+            JOIN bearer_provisions p ON p.id=i.provision
+            LEFT JOIN gift_lifecycle l ON l.provision=i.provision
+            WHERE i.fingerprint=? AND i.verified_at IS NOT NULL AND p.initialized_at IS NOT NULL""",
+            (card_fingerprint(raw),)).fetchone()
+        _check(card)
+        deadline = card['deadline']
+        if card['disposition'] == 'exhausted':
+            return 'exhausted', deadline, {}
+        _check(not card['disposition'] and not card['revoked_at'] and not card['retired_at'])
+        if card['activated_at'] is None:
+            return 'inactive', None, {}
+        row, gift = decisions._load(service, db, card['provision'])
+        require_card(db, card['provision'], row['origin_wallet'], row['generation'], raw)
+        if gift.reservation:
+            return 'pending', deadline, {}
+        if not gift.balances:
+            return 'exhausted', deadline, {}
+        if gift.due(_now(db)):
+            return 'expired', deadline, {}
+        return 'active', deadline, gift.balances
+
+
+async def card_balance(state, actor, raw):
+    from app.pos_api import invoke
+    snapshot = await invoke(balance_snapshot, state, actor, raw)
+    status, deadline, balances = snapshot
+    result = dict(gift_status=status, deadline=deadline)
+    if status != 'active':
+        return result
+    clear = [dict(mint=mint, unit=unit, amount=amount)
+             for (mint, unit), amount in balances.items() if unit != 'sat']
+    if clear:
+        # Resolve public unit labels outside the transaction. Check the same
+        # card, terminal and spendable snapshot again before disclosure.
+        rows = payment_assets(await state.wallets.clear_labels.resolve(clear))
+        clear = [{k: row[k] for k in ('display_name', 'display_unit', 'mint', 'unit')}
+                 | {'amount': str(row['amount'])} for row in rows]
+        _check(await invoke(balance_snapshot, state, actor, raw, limit=False) == snapshot)
+    sats = sum(amount for (_, unit), amount in balances.items() if unit == 'sat')
+    return dict(result, sats=sats, clear=clear)
 
 
 def _inspect(service, writer, actor, raw, asset, amount):

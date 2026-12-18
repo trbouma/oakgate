@@ -1,4 +1,5 @@
 """Same-instance wallet approval callback and owner card revocation."""
+import base64
 import json
 import asyncio
 import hashlib
@@ -30,6 +31,20 @@ async def card_operation(request, actor, operation, payload):
         if (not isinstance(data, dict) or set(data) != {'card_payload', 'confirmed'}
                 or not isinstance(data['card_payload'], str) or data['confirmed'] != 'yes'):
             raise HTTPException(400, 'Confirm the card balance lookup first.')
+        try:
+            raw = base64.b64decode(data['card_payload'], validate=True)
+        except ValueError:
+            raise HTTPException(400, 'Invalid card request') from None
+        if raw.startswith(b'OGG1'):
+            from app.gift_pos import card_balance
+            if not getattr(request.app.state, 'gift_pos_enabled', False):
+                raise HTTPException(403, 'Gift card balance unavailable.')
+            try:
+                return await card_balance(request.app.state, actor, raw)
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(403, 'Gift card balance unavailable.') from None
         from app.card_federation import remote_card, call_remote
         if remote_card(request, data['card_payload']):
             try:
