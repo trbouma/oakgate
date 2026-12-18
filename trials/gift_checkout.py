@@ -163,9 +163,14 @@ async def exercise_checkout(application, monkeypatch, assets, lab, engine, worke
             return (await call('card-pay', request_key=key, card_payload=base64.b64encode(card).decode()))['state']
 
         assert 'card_checkout' not in await call('receive-config')
-        assert await tap(await receipt(assets[0], 99)) == 'review'
+        assert await tap(await receipt(assets[0], 99)) == 'insufficient-balance'
         if BLUE not in assets:
-            assert await tap(await receipt(BLUE, 1)) == 'review'
+            missing = await receipt(BLUE, 1)
+            assert await tap(missing) == 'no-credits'
+            assert (await call('receipt', request_key=missing))['state'] == 'pending'
+        with engine.connect() as db:
+            assert not db.exec_driver_sql('SELECT count(*) FROM gift_reservations').scalar_one()
+            assert db.exec_driver_sql('SELECT accepted_at FROM gift_lifecycle').scalar_one() is None
         terminal = dict(id=key.split('.')[1], owner=merchant)
         tickets = TerminalRequests(state.wallets.store)
         def personal_attempt(sale):
@@ -228,7 +233,7 @@ async def exercise_checkout(application, monkeypatch, assets, lab, engine, worke
                 received[asset] = amount
             assert await balances(wallets, 'holder') == received
         if assets == (RED,):
-            assert await tap(await receipt(RED, 1)) == 'review'
+            assert await tap(await receipt(RED, 1)) == 'no-credits'
             assert await balances(wallets, 'gift') == {}
         with engine.connect() as db:
             assert db.exec_driver_sql("SELECT count(*) FROM gift_reservations WHERE outcome='paid'").scalar_one() == len(assets)
@@ -265,5 +270,6 @@ async def exercise_checkout(application, monkeypatch, assets, lab, engine, worke
                 assert await balance() == dict(gift_status='expired', deadline=deadline)
         from app import gift_decisions
         monkeypatch.setattr(gift_decisions, '_now', lambda db: deadline)
+        monkeypatch.setattr(gift_pos, '_now', lambda db: deadline)
         assert await tap(await receipt(assets[0], 1)) == 'review'
         assert await balances(wallets, 'holder') == received

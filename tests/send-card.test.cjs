@@ -27,3 +27,14 @@ test('wrong MIME and unsupported browsers preserve address entry',async()=>{
  assert.equal(f.el('address').disabled,false);assert.equal(f.el('send-card-payload').value,'');
  f.ctx.window.NDEFReader=undefined;await f.click('send-card-read');assert.equal(f.readers.length,1);
 });
+
+test('gift MIME and marker select a review only',async()=>{
+ for (const valid of [true,false]){
+  const f=fixture(); await f.click('send-card-read');
+  const bytes=new Uint8Array(103);
+  if(valid)bytes.set(Buffer.from('OGG1'),3);
+  f.readers[0].onreading({message:{records:[{recordType:'mime',mediaType:'application/vnd.oakgate.gift',data:new DataView(bytes.buffer,3)}]}});
+  assert.equal(f.el('address').disabled,valid);
+  assert.equal(f.el('send-card-payload').value,valid?Buffer.from(bytes.slice(3)).toString('base64'):'');
+ }
+});

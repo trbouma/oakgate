@@ -195,3 +195,33 @@ test('Clear and fiat NFC only pay a matching pending receipt after a tap',async(
     assert.equal(f.make('receipt-code').hidden,true);
   }
 });
+
+test('definitive balance declines allow another card on the same sale, uncertain outcomes stay locked',async()=>{
+  for(const [state,message] of [['no-credits',/no credits of this type\. No payment was sent/],['insufficient-balance',/insufficient funds/],
+                                ['review',/needs review/],['processing',/processing/]]){
+    const f=fixture(new Map(),true), sales=[], payments=[];
+    await f.start(async(op,data)=>{
+      if(op==='receive-config')return config;
+      if(op==='receive'){
+        sales.push(data.request_key);
+        return {state:'pending',code:'request',qr:'svg',display_unit:'credits'};
+      }
+      if(op==='card-pay'){
+        payments.push(data.request_key);
+        return {state:payments.length===1?state:'submitted'};
+      }
+    },'terminal');
+    f.make('asset').value='aid';
+    f.make('asset').selectedOptions=[{text:'Aid · credits',dataset:{unit:'credits'}}];
+    f.make('amount').value='2';f.submit();await flush();
+    await f.make('pay-nfc').listeners.click();f.readers[0].onreading(cardEvent());await flush();
+    const locked=['processing','review'].includes(state);
+    assert.match(f.make('pay-nfc-status').textContent,message);
+    assert.equal(f.make('pay-nfc').hidden,locked);
+    assert.equal(f.make('receipt-code').hidden,locked);
+    await f.make('pay-nfc').listeners.click();
+    if(!locked){f.readers[1].onreading(cardEvent());await flush();}
+    assert.equal(sales.length,1);
+    assert.deepEqual(payments,locked?sales:[sales[0],sales[0]]);
+  }
+});

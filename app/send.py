@@ -542,6 +542,18 @@ async def prepare(request: Request):
             if form.get('card_payload'):
                 if form.get('payment_method', 'auto') == 'lightning':
                     raise PaymentInputError('Lightning only requires a payment address, not a wallet card.')
+                from app import gift_credit
+                if gift_credit.is_gift(str(form['card_payload'])):
+                    if not gift_credit.enabled(request.app.state):
+                        raise PaymentInputError('This is a gift card. Receiving payments is disabled. No payment was sent.')
+                    if form.get('comment'):
+                        raise PaymentInputError('Remove the comment and scan the gift card again.')
+                    try:
+                        offer = await gift_credit.review(request, owner, form)
+                    except Exception:
+                        raise PaymentInputError('Cannot add this amount to the gift. Check the card, expiry, balance and limits. No payment was sent.') from None
+                    return request.app.state.templates.TemplateResponse(request=request, name='gift_credit.html',
+                        context={**session, 'offer': offer})
                 from app.card_payments import resolve_card
                 destination = await resolve_card(request, owner, str(form['card_payload']), str(form.get('amount', '')), str(form.get('asset', '')))
                 address, expected = destination['address'], destination['pubkey']
@@ -571,6 +583,23 @@ async def prepare(request: Request):
         return render(request, session, message=message, status=status,
                       assets=assets, selected_asset=asset,
                       values={k: str(form.get(k, '')) for k in ('address', 'amount', 'comment', 'payment_method')})
+
+
+@router.post('/account/send/gift', include_in_schema=False)
+async def confirm_gift_credit(request: Request):
+    from app import gift_credit
+    session = await current_session(request)
+    if not session:
+        return RedirectResponse('/auth/login', 303)
+    form = await checked_form(request, session)
+    if not gift_credit.enabled(request.app.state):
+        return error_page(request, 'Gift payments are disabled. Check payment history before retrying.', 409)
+    try:
+        result = await gift_credit.confirm(request, resolve_wallet_owner(session['user']), form)
+    except Exception:
+        result = 'pending'
+    return request.app.state.templates.TemplateResponse(request=request, name='gift_credit.html',
+        context={**session, 'result': result}, status_code=409 if result == 'pending' else 200)
 
 
 @router.post('/account/send/confirm', include_in_schema=False)

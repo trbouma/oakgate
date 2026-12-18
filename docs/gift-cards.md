@@ -10,10 +10,15 @@ they have no phone or OakGate account. You choose how much to give.
 They can spend from that gift without gaining access to your wallet.
 
 !!! info "Where the pilot stands"
-    The Android wallet can prepare, write and verify an unfunded card.
-    Funding and checkout have passed isolated tests and remain switched
-    off on the pilot service. Moving the balance into a personal wallet
-    and automatically returning leftovers are planned features.
+    The Android wallet can prepare, write, verify and fund a card.
+    The pilot has tested Cash and Clear purchases at the point of sale.
+    Adding funds from a second wallet is an optional feature under test.
+    Moving the balance into a personal wallet and automatically returning
+    leftovers are planned features.
+
+A gift is one example of an **Allocation Card**. A friend could add
+funds to a spendable gift, while a volunteer collecting donations would
+need a card that only accepts money. [See how the rules differ](073-allocation-cards.md).
 
 ## One card, two balances
 

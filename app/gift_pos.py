@@ -103,6 +103,14 @@ async def card_balance(state, actor, raw):
     return dict(result, sats=sats, clear=clear)
 
 
+class _InsufficientBalance(Exception):
+    """A verified balance decline before any payment attempt or reservation."""
+
+    def __init__(self, *, empty):
+        super().__init__('Insufficient balance')
+        self.empty = empty
+
+
 def _inspect(service, writer, actor, raw, asset, amount):
     with closing(writer.connect()) as db, db:
         _terminal(db, actor)
@@ -113,9 +121,14 @@ def _inspect(service, writer, actor, raw, asset, amount):
         ident = card[0]
         row, gift = decisions._load(service, db, ident)
         require_card(db, ident, row['origin_wallet'], row['generation'], raw)
-        _check(gift.available(_now(db)) and gift.balances.get(asset, 0) >= amount)
+        # Missing issuer/unit and insufficient funds are definitive only for
+        # a current card with no outstanding payment. Never disclose balances.
+        _check(gift.disposition is None and gift.reservation is None and _now(db) < gift.deadline)
+        available = gift.balances.get(asset, 0)
+        if available < amount:
+            raise _InsufficientBalance(empty=available == 0)
         approved = read_approval(service, db, row['funder'], ident).funding
-        remaining = gift.balances[asset] - amount
+        remaining = available - amount
     record = service.store.get(card[1])
     _check(record and record['status'] == 'pending')
     material = record['material']
@@ -220,7 +233,12 @@ async def _pay(request, actor, row, item, raw, writer):
         _check(previous.get('binding') == binding)
         return await _confirm(service, writer, actor, item, previous)
 
-    ident, material, payer, remaining = _inspect(service, writer, actor, raw, asset, item['amount'])
+    try:
+        ident, material, payer, remaining = _inspect(service, writer, actor, raw, asset, item['amount'])
+    except _InsufficientBalance as decline:
+        if not cash and decline.empty:
+            return 'no-credits'
+        return 'insufficient-balance'
     payment = await state.send.review_code(material, item['code'])
     reference = _validate(state, actor, item, payment)
     limit = min(remaining, _cap(cash))

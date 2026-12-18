@@ -101,6 +101,14 @@ final class Bridge {
         if (now < deadline) port.accept(id + ":" + result);
     }
 
+    String parseRead(int count, boolean mime, byte[] type, byte[] bytes) {
+        if (!record && count == 1 && mime && GiftRequest.credential(bytes)
+                && Arrays.equals(type, GiftRequest.MIME.getBytes(StandardCharsets.US_ASCII))) {
+            return "gift_read:" + Base64.getEncoder().encodeToString(bytes);
+        }
+        return parse(count, mime, type, bytes);
+    }
+
     static String parse(int count, boolean mime, byte[] type, byte[] bytes) {
         if (count != 1 || !mime || !Arrays.equals(type,
                 "application/vnd.oakgate.card".getBytes(StandardCharsets.US_ASCII))

@@ -17,6 +17,13 @@ be on the same OakGate instance. It is disabled by default.
    If the outcome is uncertain, check that receipt before attempting another
    sale. Avoid scanning the QR and tapping a card concurrently.
 
+**This card has no credits of this type** means the card has no credits
+from the selected issuer in the requested unit. **Insufficient funds**
+means the balance is too low for the amount requested. In either case,
+no payment was sent. Try another card on the same request or cancel
+and choose a different credit type. If the POS says **Payment needs
+review**, check the payment outcome before trying again.
+
 Choosing QR creates the request immediately. NFC waits for a card with
 a recognized format before creating the Lightning invoice or Clear request.
 OakGate then authenticates the card. A rejected card can therefore leave

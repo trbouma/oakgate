@@ -51,6 +51,7 @@
     $('receipt-name').textContent=result.display_name || 'Your request';
     $('receipt-amount').textContent=result.amount ? `${Number(result.amount).toLocaleString()} ${result.display_unit}` : '';
     const received=['detected','complete'].includes(result.state);
+    if(received) $('pay-nfc-status').textContent='';
     const ended=received || ['review','expired','unconfirmed'].includes(result.state);
     $('receipt-code').hidden=nfcBusy || !code || received || nfcAttemptKey===current?.request_key;
     $('new-request').textContent=ended ? 'New request' : 'Cancel';
@@ -251,7 +252,19 @@
         $('pay-nfc-status').textContent='Processing card payment…';
         try {
           const result=await signed('card-pay',{request_key:requestKey,card_payload:payload});
-          if(result.state==='submitted') {
+          if(result.state==='no-credits' || result.state==='insufficient-balance') {
+            // No attempt was reserved. Keep the original receipt for another card.
+            remember(current);
+            nfcAttemptKey=null;
+            if(receiptState==='pending'){
+              const reason=result.state==='no-credits'
+                ? 'This card has no credits of this type.'
+                : 'This card has insufficient funds for this amount.';
+              $('pay-nfc-status').textContent=reason+' No payment was sent. Use another card or cancel to change the request.';
+            }else{
+              $('pay-nfc-status').textContent='';
+            }
+          } else if(result.state==='submitted') {
             $('pay-nfc-status').textContent='Payment sent — confirming receipt.';
             polling();
           } else {

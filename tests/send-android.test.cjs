@@ -29,7 +29,7 @@ function fixture(status=204){
  const click=id=>fire(el(id).listeners,'click');
  const read=()=>{click('send-card-android');return messages.at(-1).split(':')[1];};
  const deliver=(id,payload)=>port.onmessage({data:id+':card_read:'+payload});
- return {el,connect,click,read,deliver,location,calls,document,event:name=>fire(events,name)};
+ return {el,connect,click,read,deliver,port,location,calls,document,event:name=>fire(events,name)};
 }
 const card=Buffer.alloc(160,42).toString('base64');
 
@@ -69,5 +69,19 @@ test('expired sessions, cancellation, navigation and malformed cards fail closed
    await done;
    assert.equal(f.el('send-card-payload').value,'');
    assert.equal(f.el('address').disabled,false);
+ }
+});
+
+test('Android gift read requires current session and a single valid gift envelope',async()=>{
+ for(const status of [204,401]){
+  const f=fixture(status);f.connect();
+  const raw=Buffer.alloc(100);raw.write('OGG1');
+  const payload=raw.toString('base64');
+  await f.port.onmessage({data:f.read()+':gift_read:'+payload});
+  assert.equal(f.el('send-card-payload').value,status===204?payload:'');
+  assert.equal(f.calls.length,1);
+  await f.port.onmessage({data:f.read()+':gift_read:'+card});
+  assert.equal(f.el('send-card-payload').value,'');
+  assert.equal(f.calls.length,1);
  }
 });

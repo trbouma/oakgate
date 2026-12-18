@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Gift card payment</h1>
+<section class="wallet-panel preferences-panel send-panel">
+{% if offer %}
+<h2>{{ offer.name }}</h2>
+<p class="cash-balance">{{ offer.amount }} {{ offer.unit }}</p>
+<p class="breakable">Issuer {{ offer.mint }}</p>
+<p>Fee {{ offer.fee }} {{ offer.unit }} · Total debit {{ offer.debit }} {{ offer.unit }}</p>
+<p><strong>This gift expires on {{ offer.deadline }}.</strong></p>
+<p>Unless the holder moves the balance to a personal wallet before expiry, all unspent funds,
+including your payment, are due back to the original giver. You won’t get a refund unless you are the original giver.
+Your payment does not extend the deadline.</p>
+<form method="post" action="/account/send/gift">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="token" value="{{ offer.token }}">
+<label><input type="checkbox" name="terms" value="accepted" required>
+I understand who receives the unused balance.</label>
+<button class="primary-action" type="submit">Confirm gift card payment</button>
+</form>
+{% elif result == 'paid' %}
+<p role="status">Payment confirmed. The gift card balance has been updated.</p>
+{% elif result == 'failed' %}
+<p role="status">No payment was sent. Review the amount and scan again.</p>
+{% else %}
+<p role="alert">This confirmation is unavailable or the payment is still pending. Do not send again. Check the balance and contact the operator if unclear.</p>
+{% endif %}
+<a href="/account/send">{{ 'Cancel' if offer else 'Back to Send' }}</a>
+</section>
+{% endblock %}

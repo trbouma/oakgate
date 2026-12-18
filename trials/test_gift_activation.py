@@ -26,6 +26,7 @@ from trials.test_postgres_funding import cluster
 
 
 @pytest.mark.parametrize('assets,days,interrupt', [((CASH,), 7, False), ((RED,), 90, False),
+                                                   ((CASH, RED), 30, False),
                                                    ((CASH, RED, BLUE), 30, True)])
 def test_activate(cluster, lab, tmp_path, monkeypatch, assets, days, interrupt):
     admin, runtime, worker, engine = cluster
@@ -66,7 +67,9 @@ def test_activate(cluster, lab, tmp_path, monkeypatch, assets, days, interrupt):
     sessions = MemoryStore()
     monkeypatch.setenv('OAKGATE_POS_ENABLED', 'true')
     monkeypatch.delenv('OAKGATE_GIFT_POS', raising=False)
-    store.insert('b' * 64, wallets.material['holder'], 'active')
+    donor = dict(user, sub='contributor')
+    credit_test = assets == (CASH, RED)
+    store.insert(identity_key(donor) if credit_test else 'b' * 64, wallets.material['holder'], 'active')
     sql('bootstrap', '-c', 'CREATE ROLE checkout LOGIN')
     sql('migrator', '-v', 'gift_pos=checkout', '-f', 'scripts/gift-pos.sql')
     limits = [dict(asset='cash', amount=100)] + [
@@ -152,6 +155,85 @@ def test_activate(cluster, lab, tmp_path, monkeypatch, assets, days, interrupt):
             with engine.connect() as db:
                 assert db.exec_driver_sql('SELECT deadline-activated_at FROM gift_lifecycle').scalar_one() == days*86400
             assert await balances(wallets, 'gift') == {a: 5 if a == CASH else 8 for a in assets}
+            if credit_test:
+                import re
+                from contextlib import closing
+                from app import gift_decisions
+                from app.clear_balances import asset_id
+                from app.gift_credit import _writer, reconcile
+                from app.custody import Busy
+                monkeypatch.setenv('OAKGATE_GIFT_POS', 'true')
+                monkeypatch.setenv('OAKGATE_GIFT_POS_CASH_FEE_CAP', '4')
+                monkeypatch.setenv('OAKGATE_GIFT_POS_CLEAR_FEE_CAP', '4')
+                monkeypatch.setenv('OAKGATE_GIFT_POS_URL', worker.replace('funding@', 'checkout@'))
+                app = application()
+                assert app.state.gift_pos_enabled
+                await sessions.put(record_key('session', 'three'), dict(
+                    user=donor, csrf='test', expires_at=time.time()+300), 300)
+                sender = wallets.open('holder')
+                # LocalMint.seed derives its disposable secret from the unit.
+                # Give the contributor a different proof from the original giver.
+                def contributor_proof(mint):
+                    with monkeypatch.context() as patch:
+                        patch.setattr(mint, 'unit', 'contributor-' + mint.unit)
+                        return mint.seed()
+                await sender.add_proofs_obj([contributor_proof(mints[CASH[0]])])
+                await sender.add_clear_proof_event(mint=RED[0], unit=RED[1], proofs=[contributor_proof(mints[RED[0]])])
+                red = asset_id(*RED)
+                app.state.send.clear_assets = AsyncMock(return_value=[dict(id=red, mint=RED[0],
+                    unit=RED[1], display_name='Community', display_unit='credits', amount=16)])
+                service = app.state.gift_provisioning
+                async with AsyncClient(transport=ASGITransport(app), base_url=ORIGIN,
+                        headers={'origin': ORIGIN}) as payer:
+                    payer.cookies.set('__Host-oakgate_session', 'three')
+                    fields = dict(csrf='test', amount='2', card_payload=base64.b64encode(raw).decode())
+                    path = '/account/send'
+                    assert (await payer.post(path, data=fields)).status_code == 400
+                    monkeypatch.setenv('OAKGATE_GIFT_RECEIVE', 'true')
+                    assert (await payer.post(path, data=dict(fields, card_payload=wrong))).status_code == 400
+                    assert (await payer.post(path, data=dict(fields, amount='101'))).status_code == 400
+                    from app import gift_credit
+                    with monkeypatch.context() as expired:
+                        expired.setattr(gift_credit, '_now', lambda db: result.json()['deadline'])
+                        assert (await payer.post(path, data=fields)).status_code == 400
+                    for asset in ('', red):
+                        response = await payer.post(path, data=dict(fields, asset=asset))
+                        assert response.status_code == 200, response.text
+                        assert 'original giver' in response.text and 'UTC' in response.text
+                        token = re.search('name="token" value="([^"]+)"', response.text)[1]
+                        data = dict(csrf='test', token=token, terms='accepted')
+                        assert (await client.post(path+'/gift', data=data)).status_code == 409
+                        assert (await payer.post(path+'/gift', data=dict(data, terms=''))).status_code == 409
+                        if asset:
+                            mints[RED[0]].interrupt = True
+                        result = await payer.post(path+'/gift', data=data)
+                        if not asset:
+                            assert 'Payment confirmed' in result.text, result.text
+                        else:
+                            assert result.status_code == 409
+                            with pytest.raises(Busy):
+                                store.acquire(identity_key(donor))
+                            with engine.connect() as db:
+                                op = db.exec_driver_sql('SELECT payment_id FROM gift_reservations WHERE outcome IS NULL').scalar_one()
+                            from app.gift_provisioning import GiftProvisioner
+                            await reconcile(GiftProvisioner(service.wallets, []), op)
+                            with pytest.raises(ValueError):
+                                await reconcile(service, op)
+                        assert (await payer.post(path+'/gift', data=data)).status_code == 409
+                    assert await balances(wallets, 'gift') == {CASH: 7, RED: 10}
+                    store.release(identity_key(donor), store.acquire(identity_key(donor)))
+                    with closing(_writer(service)) as writer, closing(writer.connect()) as db, db:
+                        row, gift = gift_decisions._load(service, db, ident)
+                        assert gift.balances == {CASH: 7, RED: 10} and not gift.accepted
+                        assert gift.deadline == row['activated_at'] + days*86400
+                        # Simulate a verified checkout for more than the original Cash balance.
+                        assert gift_decisions.reserve_card(service, db, raw, 'sale', CASH, 6, fee_limit=0) == ident
+                        gift_decisions.resolve(service, db, ident, 'sale', 'paid', actual_fee=0)
+                        _, gift = gift_decisions._load(service, db, ident)
+                        assert gift.accepted and gift.decide(gift.deadline)
+                        assert gift.disposition == ('return', row['origin_wallet'])
+                        assert gift.balances == {CASH: 1, RED: 10}
+                return
             await exercise_checkout(application, monkeypatch, assets, lab, engine, worker, raw)
     try:
         asyncio.run(run())

@@ -38,7 +38,7 @@ final class GiftRequest {
         } catch (IllegalArgumentException e) { return null; }
     }
 
-    private static boolean credential(byte[] bytes) {
+    static boolean credential(byte[] bytes) {
         return bytes != null && bytes.length == 100 && bytes[0] == 'O' && bytes[1] == 'G'
                 && bytes[2] == 'G' && bytes[3] == '1';
     }

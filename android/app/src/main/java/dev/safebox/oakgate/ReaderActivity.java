@@ -94,7 +94,7 @@ public final class ReaderActivity extends Activity {
         NdefRecord[] records = message.getRecords();
         if (records.length != 1) return "invalid_card";
         NdefRecord r = records[0];
-        return Bridge.parse(records.length, r.getTnf() == NdefRecord.TNF_MIME_MEDIA,
+        return bridge.parseRead(records.length, r.getTnf() == NdefRecord.TNF_MIME_MEDIA,
                 r.getType(), r.getPayload());
     }
 

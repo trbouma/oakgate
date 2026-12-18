@@ -3,6 +3,7 @@
 Each fresh debit requires independent authorization and a verified generation.
 An expired worker lease allows reconciliation, never a replacement debit.
 """
+from contextlib import closing
 from dataclasses import asdict
 from hashlib import sha256
 import secrets
@@ -10,7 +11,7 @@ import time
 
 from app.custody import Busy
 from app.gift_provisioning import asset_key
-from app.gift_reservations import connection, reserved
+from app.gift_reservations import connection, credit_pending, reserved
 from app.gift_storage import _draft, _open, read_approval
 
 
@@ -116,6 +117,11 @@ def _reserve(service, account, approval, generation, journal, recover_only, writ
                     or (row['event_id'] and (not progress or row['event_id'] != progress['event_id']))):
                 raise ValueError('Gift journal mismatch')
             _available(db, account, ref, fresh)
+            # Funding role cannot read checkout rows. The shared transaction
+            # lock prevents incoming transfers starting between checks.
+            with closing(service.store.connect()) as reader:
+                if credit_pending(reader, account):
+                    raise Busy
             token = secrets.token_hex(24)
             marker = service.store.seal('preflight:' + ref, token) if fresh else None
             db.execute("""UPDATE gift_transfers SET lease=?,lease_until=?,next_attempt=NULL,

@@ -254,9 +254,9 @@ class CustodyStore:
         token = secrets.token_urlsafe(24)
         with closing(self.connect()) as db, db:
             if self.database.has_gift_storage:
-                from app.gift_reservations import reserved
+                from app.gift_reservations import credit_pending, reserved
                 db.execute('BEGIN IMMEDIATE')
-                if reserved(db, owner):
+                if reserved(db, owner) or credit_pending(db, owner):
                     raise Busy
             changed = db.execute('UPDATE wallets SET lease=?,lease_until=? WHERE owner=? AND lease_until<?',
                                  (token, time.time() + 90, owner, time.time())).rowcount

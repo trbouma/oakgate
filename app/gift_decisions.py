@@ -58,6 +58,10 @@ def activate(service, db, ident, raw):
     return deadline
 
 
+def credit_scope(ident, payment):
+    return 'gift-credit:' + ident + ':' + payment
+
+
 def _scope(ident, payment):
     return 'gift-debit:' + ident + ':' + payment
 
@@ -69,14 +73,24 @@ def _load(service, db, ident):
     # Database timestamps have second precision. Two purchases in one second
     # must replay in the original order even if an earlier fee cap was higher.
     history = []
+    credits = set()
     for r in db.execute("""SELECT * FROM gift_reservations WHERE provision=?""", (ident,)):
         payment = r['payment_id']
-        intent = _open(service.store, _scope(ident, payment), r['encrypted_intent'])
+        incoming = payment.startswith('credit:')
+        scope = credit_scope(ident, payment) if incoming else _scope(ident, payment)
+        intent = _open(service.store, scope, r['encrypted_intent'])
         history.append((r, intent))
     for seq, (r, intent) in enumerate(sorted(history, key=lambda pair: pair[1]['sequence'])):
         payment = r['payment_id']
         _require(intent['sequence'] == seq and intent['reserved_at'] == r['reserved_at'])
         _require(intent['outcome'] == r['outcome'] and r['reserved_at'] >= row['activated_at'])
+        if payment.startswith('credit:'):
+            from app.gift_credit import verify_intent
+            verify_intent(row, payment, intent, credits)
+            _require(gift.reserve_credit(r['reserved_at'], payment, tuple(intent['asset']), intent['amount']))
+            if r['outcome']:
+                _require(gift.resolve_credit(payment, r['outcome']))
+            continue
         _require(gift.reserve(r['reserved_at'], payment, tuple(intent['asset']),
                               intent['amount'], fee=intent['cap']))
         if r['outcome']:

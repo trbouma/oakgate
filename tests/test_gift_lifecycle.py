@@ -164,3 +164,34 @@ def test_final_purchase_retires_immediately_when_empty_and_settled(asset):
     assert gift.accepted and gift.retired
     assert gift.disposition == ('exhausted', None)
     assert not gift.available(2) and not gift.decide(30)
+
+
+@pytest.mark.parametrize('outcome', ['paid', 'failed'])
+def test_credit_across_expiry_keeps_original_giver_and_term(outcome):
+    gift = Gift('giver', 30, {CASH: 3})
+    assert not gift.reserve_credit(30, 'late', RED, 4)
+    assert gift.reserve_credit(29, 'incoming', RED, 4)
+    assert not gift.resolve('incoming', 'paid')
+    assert not gift.resolve_credit('incoming', 'unknown')
+    assert not gift.decide(29, claimant='holder') and not gift.decide(30)
+    assert not gift.reserve(29, 'sale', CASH, 1)
+    assert gift.resolve_credit('incoming', outcome)
+    assert not gift.resolve_credit('incoming', outcome)
+    assert not gift.accepted and gift.decide(31)
+    assert gift.disposition == ('return', 'giver')
+    assert gift.balances == ({CASH: 3, RED: 4} if outcome == 'paid' else {CASH: 3})
+
+
+def test_credit_then_redeem_and_no_refill_after_exhaustion():
+    gift = Gift('giver', 30, {RED: 4})
+    assert gift.reserve_credit(1, 'add', RED, 2) and gift.resolve_credit('add', 'paid')
+    assert not gift.reserve_credit(2, 'add', RED, 2)
+    assert gift.reserve(3, 'sale', RED, 6)
+    assert not gift.resolve_credit('sale', 'paid')
+    assert gift.resolve('sale', 'paid')
+    assert not gift.reserve_credit(4, 'another', RED, 1)
+    gift = Gift('giver', 30, {CASH: 3})
+    assert gift.reserve_credit(1, 'add', RED, 2) and gift.resolve_credit('add', 'paid')
+    assert gift.decide(2, claimant='holder') and gift.disposition == ('redeem', 'holder')
+    assert gift.balances == {CASH: 3, RED: 2}
+    assert not gift.reserve_credit(3, 'after', CASH, 1)

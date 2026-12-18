@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>OakGate POS</title>
-<link rel="stylesheet" href="/static/terminal.css?v=20261102-findings"><script src="/static/cards.js?v=android-pos-6" defer></script><script src="/static/card-balance.js?v=gift-9" defer></script><script src="/static/receiving.js?v=choose-payment-8" defer></script><script src="/static/records.js?v=android-pos-6" defer></script><script src="/static/terminal.js" defer></script><script src="/static/tabs.js" defer></script><script type="module" src="/static/activation-scan.js"></script><script type="module" src="/static/record-pdf.js?v=20261029-pdf"></script></head>
+<link rel="stylesheet" href="/static/terminal.css?v=20261102-findings"><script src="/static/cards.js?v=android-pos-6" defer></script><script src="/static/card-balance.js?v=gift-9" defer></script><script src="/static/receiving.js?v=card-declines-9" defer></script><script src="/static/records.js?v=android-pos-6" defer></script><script src="/static/terminal.js" defer></script><script src="/static/tabs.js" defer></script><script type="module" src="/static/activation-scan.js"></script><script type="module" src="/static/record-pdf.js?v=20261029-pdf"></script></head>
 <body><main><header><img src="/logo.png" alt=""><span>MAINSTAY / OAKGATE POS</span></header>
 <div class="terminal-tabs" role="tablist" aria-label="Terminal activities">
 <button id="tab-sale" type="button" role="tab" aria-selected="true" aria-controls="panel-sale">Point of Sale</button>
@@ -36,11 +36,11 @@
 <div id="receipt" hidden>
 <h2 id="receipt-name"></h2><p id="receipt-amount" class="receipt-amount"></p>
 <p id="receipt-status" role="status" aria-live="polite"></p>
+<p id="pay-nfc-status" class="note" role="status" aria-live="polite"></p>
 <div id="receipt-code" hidden><button id="qr-copy" type="button" aria-label="Copy payment request"></button><p id="copy-note" class="note" role="status">Tap the QR code to copy the request.</p></div>
 <button id="show-qr" type="button" hidden>Show QR code</button>
 <button id="pay-nfc" type="button" class="secondary" hidden>Pay by NFC</button>
 <button id="stop-pay-nfc" type="button" class="quiet" hidden>Stop reading card</button>
-<p id="pay-nfc-status" class="note" role="status" aria-live="polite"></p>
 <div id="poll-progress"><progress id="poll-bar" max="120" value="0" aria-label="Checking time elapsed"></progress><p id="poll-note" class="note"></p></div>
 <button id="retry-request" class="secondary" type="button" hidden>Check this request again</button>
 <button id="new-request" type="button">Cancel</button>

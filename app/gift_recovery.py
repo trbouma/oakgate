@@ -19,7 +19,13 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('pending')
     commands.add_parser('reconcile').add_argument('operation')
+    commands.add_parser('pending-credits')
+    credit = commands.add_parser('reconcile-credit')
+    credit.add_argument('operation')
+    credit.add_argument('--writers-stopped', action='store_true', required=True)
     args = parser.parse_args(argv)
+    if args.action == 'reconcile-credit' and not re.fullmatch('credit:[0-9a-f]{64}:[0-9a-f]{64}', args.operation):
+        parser.error('Expected a gift credit reservation ID')
     if args.action == 'reconcile' and not re.fullmatch('[0-9a-f]{64}', args.operation):
         parser.error('Expected a funding operation ID')
     if not os.getenv('OAKGATE_DATABASE_URL') or os.getenv('OAKGATE_WALLET_RESOLUTION') != 'explicit':
@@ -33,7 +39,15 @@ def main(argv=None):
                 raise ValueError()
             # Empty limits deny every fresh funding attempt even when preparation is enabled.
             service = GiftProvisioner(wallets, [])
-            if args.action == 'pending':
+            if args.action == 'pending-credits':
+                with closing(wallets.store.connect()) as db:
+                    result = [row[0] for row in db.execute("""SELECT payment_id FROM gift_reservations
+                        WHERE outcome IS NULL AND payment_id LIKE 'credit:%' ORDER BY reserved_at LIMIT 100""")]
+            elif args.action == 'reconcile-credit':
+                from app.gift_credit import reconcile
+                asyncio.run(reconcile(service, args.operation))
+                result = dict(resolved=True)
+            elif args.action == 'pending':
                 result = pending_funding(service, limit=100)
             else:
                 journal = TransferJournal(os.environ['OAKGATE_GIFT_JOURNAL'],

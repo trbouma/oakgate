@@ -15,7 +15,7 @@ class Gift:
     deadline: int
     balances: dict[Asset, int]
     accepted: bool = field(default=False, init=False)
-    reservation: tuple[str, Asset, int, int] | None = field(default=None, init=False)
+    reservation: tuple[str, Asset, int, int | None] | None = field(default=None, init=False)
     disposition: tuple[str, str | None] | None = field(default=None, init=False)
     retired: bool = field(default=False, init=False)
     _payments: set[str] = field(default_factory=set, init=False)
@@ -47,11 +47,32 @@ class Gift:
         self._payments.add(payment)
         return True
 
+    def reserve_credit(self, now, payment, asset, amount):
+        """An incoming transfer excludes purchases, redemption and expiry."""
+        if (not payment or payment in self._payments or not self.available(now)
+                or not _valid_amounts(amount, 0)):
+            return False
+        self.reservation = (payment, asset, amount, None)
+        self._payments.add(payment)
+        return True
+
+    def resolve_credit(self, payment, outcome):
+        if (not self.reservation or self.reservation[0] != payment
+                or self.reservation[3] is not None or outcome not in ('paid', 'failed')):
+            return False
+        _, asset, amount, _ = self.reservation
+        if outcome == 'paid':
+            self.balances[asset] = self.balances.get(asset, 0) + amount
+        self.reservation = None
+        return True
+
     def resolve(self, payment, outcome, *, actual_fee=None, empty=False, settled=False):
         """Only a confirmed payment commits the gift. Unknown outcomes stay reserved."""
         if not self.reservation or payment != self.reservation[0] or outcome not in ('paid', 'failed'):
             return False
         _, asset, amount, cap = self.reservation
+        if cap is None:
+            return False
         if actual_fee is None and cap and outcome == 'paid':
             return False
         fee = 0 if actual_fee is None else actual_fee

@@ -10,6 +10,23 @@ public class BridgeTest {
     private final Bridge bridge = new Bridge();
     private final ArrayList<String> output = new ArrayList<>();
 
+    @Test public void giftCredentialsOnlyForSend() {
+        byte[] type = GiftRequest.MIME.getBytes();
+        byte[] raw = new byte[100];
+        System.arraycopy("OGG1".getBytes(), 0, raw, 0, 4);
+        bridge.open(output::add);
+        bridge.receive("read_card:" + ID, 1);
+        assertTrue(bridge.claim(ID, 2));
+        assertEquals("gift_read:" + Base64.getEncoder().encodeToString(raw),
+                bridge.parseRead(1, true, type, raw));
+        assertEquals("invalid_card", bridge.parseRead(2, true, type, raw));
+        assertEquals("invalid_card", bridge.parseRead(1, true, type, new byte[100]));
+        bridge.complete(ID, "cancelled", 3);
+        bridge.receive("read_record:" + ID, 4);
+        assertTrue(bridge.claim(ID, 5));
+        assertEquals("invalid_card", bridge.parseRead(1, true, type, raw));
+    }
+
     @Test public void oneReadPerRequest() {
         bridge.open(output::add);
         assertFalse(bridge.claim(ID, 1));

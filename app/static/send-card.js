@@ -15,9 +15,12 @@
   reader.onreading=({message})=>{
    if(active!==controller)return;
    const records=message?.records,r=records?.[0];stop();
-   if(records?.length!==1 || r.recordType!=='mime' || r.mediaType!=='application/vnd.oakgate.card' || !r.data || r.data.byteLength<100 || r.data.byteLength>400){reset();status('This is not an OakGate payment card.');return;}
+   const gift=records?.length===1 && r.recordType==='mime' && r.mediaType==='application/vnd.oakgate.gift'
+     && r.data?.byteLength===100 && r.data.getUint32(0)===0x4f474731;
+   if(!gift && (records?.length!==1 || r.recordType!=='mime' || r.mediaType!=='application/vnd.oakgate.card' || !r.data || r.data.byteLength<100 || r.data.byteLength>400)){reset();status('This is not an OakGate payment card.');return;}
    const bytes=new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength);
    $('send-card-payload').value=btoa(String.fromCharCode(...bytes));$('address').disabled=true;$('address').required=false;
+   if(gift)return status('Gift card read. Review the expiry and return terms before paying.');
    status('Card read. Enter the amount and choose Review payment to verify the recipient. No payment has been sent.');
   };
   reader.onreadingerror=()=>{if(active===controller){reset();status('Could not read the card. Try again.');}};
@@ -63,9 +66,10 @@
    request.received=true;
    const data=event.data.slice(request.id.length+1);
    if(Date.now()>=request.expires)return fail(errors.timeout);
-   if(!data.startsWith('card_read:'))return fail(Object.hasOwn(errors,data)?errors[data]:errors.invalid_card);
-   const payload=window.walletCardPayload(data);
-   if(!payload)return fail(errors.invalid_card);
+   const gift=data.startsWith('gift_read:');
+   if(!gift && !data.startsWith('card_read:'))return fail(Object.hasOwn(errors,data)?errors[data]:errors.invalid_card);
+   const payload=window.walletCardPayload(gift?'card_read:'+data.slice(10):data);
+   if(!payload || (gift && (atob(payload).length!==100 || !atob(payload).startsWith('OGG1'))))return fail(errors.invalid_card);
    // Check the original form's session without sending the card or preparing a payment.
    let valid=false;
    try{
@@ -82,6 +86,7 @@
    $('send-card-payload').value=payload;
    $('address').disabled=true;
    $('address').required=false;
+   if(gift)return status('Gift card read. Review the expiry and return terms before paying.');
    status('Card read. Choose Review payment to verify the recipient. No payment has been sent.');
  }
  native.addEventListener('click',()=>{

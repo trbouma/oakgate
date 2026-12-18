@@ -1,8 +1,18 @@
 """Funding reservations share the ordinary custody transaction lock."""
 from contextlib import closing
+from hashlib import sha256
 
 from app.database import PostgresConnection, StorageError, postgres_engine
 from app.migrations import gifts, timed_gifts
+
+
+def credit_prefix(owner):
+    return 'credit:' + sha256(owner.encode()).hexdigest() + ':'
+
+
+def credit_pending(db, owner):
+    return db.execute("""SELECT 1 FROM gift_reservations WHERE outcome IS NULL
+        AND payment_id LIKE ? LIMIT 1""", (credit_prefix(owner) + '%',)).fetchone() is not None
 
 
 def reserved(db, owner, *, except_operation=None):
