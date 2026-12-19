@@ -44,7 +44,7 @@ and [session authentication and wallet custody](044-session-authentication-and-w
 
 ## Keycloak configuration and boundaries
 
-- The repository pins Keycloak **26.8.1**; confirm the version and browser flow
+- The repository pins Keycloak **26.8.3**; confirm the version and browser flow
   actually deployed before enabling anything. In an isolated test realm or
   staging deployment, enable **Passkeys** under **Authentication → Policies →
   WebAuthn Passwordless Policy**. Use discoverable credentials and require

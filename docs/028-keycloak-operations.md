@@ -354,19 +354,19 @@ Keep protected backups on a separate device: moving all active services to Lexar
 improves latency but does not itself create a backup. See the
 [backup inventory and restore constraints](008-identity-storage-backups.md).
 
-## Keycloak 26.8.1 security update on Beelink
+## Keycloak 26.8.3 security update on Beelink
 
-The standard image, custom NFC image and provider Maven dependency are updated
-from 26.8.0 to 26.8.1 together. No authentication flow, realm, user ID, secret,
-database URL or storage path changes are part of this patch. Build, image scans
-and live acceptance tests must run on Beelink; this update has not been validated
-by a local Mac Java build or container run.
+Upgrade the standard image, custom NFC image and provider Maven dependency
+together from 26.8.1 to 26.8.3. The [release notes](https://www.keycloak.org/2026/12/keycloak-2683-released)
+include the fix for CVE-2026-127227. OakGate uses Google identity brokering.
+See [CERT-EU advisory 2026-029](https://cert.europa.eu/publications/security-advisories/2026-029/)
+and the [upgrade guide](https://www.keycloak.org/docs/latest/upgrading/).
 
-Read the [release notes](https://www.keycloak.org/2026/10/keycloak-2681-released)
-and [upgrade guide](https://www.keycloak.org/docs/26.8.1/upgrading/).
-In particular, enabled SMTP STARTTLS now requires a successful TLS upgrade;
-OIDC broker backchannel logout signatures are enforced. Test the configured
-email and identity-provider flows rather than weakening either check.
+Keep the issuer, realm, user IDs, provider links, client secrets, authentication
+flows and database locations unchanged. Rehearse the new image with an isolated
+restore of the Keycloak database. Block external delivery and access to live
+services from that copy. Compare users, credentials, Google links, browser and
+NFC flows, issuer and public signing keys before replacing production.
 
 ### Prepare and build
 
@@ -408,7 +408,7 @@ docker compose ps
 docker compose logs --since=5m --tail=100 keycloak
 ```
 
-Expect Keycloak 26.8.1 and a healthy service. App, POS, Redis and PostgreSQL
+Expect Keycloak 26.8.3 and a healthy service. App, POS, Redis and PostgreSQL
 remain running. Sign-in is briefly unavailable while Keycloak starts. Do not
 run `docker compose down`, re-import realms or recreate users for this update.
 
@@ -425,7 +425,7 @@ run `docker compose down`, re-import realms or recreate users for this update.
 - [ ] App and POS remain healthy and existing wallet associations are unchanged.
 
 If acceptance fails, preserve logs and stop the rollout. Do not simply launch
-26.8.0 against a database modified by 26.8.1. Rollback requires the matching
+26.8.1 against a database modified by 26.8.3. Rollback requires the matching
 pre-upgrade database backup, image and configuration, with Keycloak stopped;
 follow the recovery plan and account for identity changes made after the backup.
 
