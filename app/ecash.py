@@ -16,6 +16,17 @@ router = APIRouter()
 HEADERS = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'}
 
 
+# The existing scheduler has a single text primary key. Only the bare
+# wallet owner (a hex digest) joins wallets in due(). Namespaced rows are
+# retry timers only, never principals or inputs to custody operations.
+DISCOVERY = {'discover_ecash': ('settle_ecash', 'provisional_count'),
+             'discover_clear': ('settle_clear', 'stored_count')}
+
+
+def retry_key(owner, method):
+    return f'inbox:{method}:{owner}'
+
+
 class EcashReceiver:
     def __init__(self, wallets):
         self.wallets = wallets
@@ -94,15 +105,56 @@ class EcashReceiver:
                 (time.time(), time.time()))]
 
     def claim_poll(self, owner, marker):
+        # Read the wake and phase deadlines in the same transaction as the
+        # claim. A wake during a running phase must survive its failure.
+        methods = list(DISCOVERY) + [method for method, _ in DISCOVERY.values()]
+        keys = {retry_key(owner, method): method for method in methods}
         with closing(self.wallets.store.connect()) as db, db:
-            return db.execute('UPDATE ecash_inboxes SET next_poll=? WHERE owner=? AND next_poll<=?',
-                              (marker, owner, time.time())).rowcount
+            db.execute('BEGIN IMMEDIATE')
+            placeholders = ','.join('?' for _ in range(len(keys) + 1))
+            rows = {row['owner']: row for row in db.execute(
+                f'SELECT owner,next_poll,failures FROM ecash_inboxes WHERE owner IN ({placeholders})',
+                (owner, *keys))}
+            if owner not in rows or rows[owner]['next_poll'] > time.time():
+                return None
+            if not db.execute('UPDATE ecash_inboxes SET next_poll=? WHERE owner=? AND next_poll=?',
+                              (marker, owner, rows[owner]['next_poll'])).rowcount:
+                return None
+            return rows[owner]['next_poll'] == 0, {
+                method: rows[key] for key, method in keys.items() if key in rows}
+
+    def backoff(self, failures):
+        return max(self.interval, min(self.interval * 2 ** failures, 300))
+
+    def save_retry(self, owner, method, failures):
+        key = retry_key(owner, method)
+        with closing(self.wallets.store.connect()) as db, db:
+            if failures:
+                db.execute('INSERT INTO ecash_inboxes(owner,next_poll,failures) VALUES(?,?,?) '
+                           'ON CONFLICT(owner) DO UPDATE SET next_poll=excluded.next_poll, '
+                           'failures=excluded.failures',
+                           (key, time.time() + self.backoff(failures), failures))
+            else:
+                db.execute('DELETE FROM ecash_inboxes WHERE owner=?', (key,))
+
+    async def update_retries(self, owner, method, retries, pending, result):
+        if pending or method in retries:
+            previous = retries[method]['failures'] if method in retries else 0
+            failures = min(previous + 1, 5) if pending else 0
+            await self.database(self.save_retry, owner, method, failures)
+        if method in DISCOVERY:
+            settlement, count = DISCOVERY[method]
+            if result.get(count) and settlement in retries:
+                # Persist the wake before yielding the lease. Foreground
+                # work may defer settlement to the next pass.
+                await self.database(self.save_retry, owner, settlement, 0)
+                del retries[settlement]
 
     def finish_poll(self, owner, marker, failed, deferred):
         with closing(self.wallets.store.connect()) as db, db:
             row = db.execute('SELECT failures FROM ecash_inboxes WHERE owner=?', (owner,)).fetchone()
             failures = min(row['failures'] + 1, 5) if failed else 0
-            delay = 5 if deferred and not failed else max(self.interval, min(self.interval * 2 ** failures, 300))
+            delay = 5 if deferred and not failed else self.backoff(failures)
             db.execute('UPDATE ecash_inboxes SET next_poll=?,failures=? WHERE owner=? AND next_poll=?',
                        (time.time() + delay, failures, owner, marker))
 
@@ -182,15 +234,17 @@ class EcashReceiver:
         try:
             # Recheck after claiming to prevent two processes sweeping a stale
             # due list. The owner lease also serializes other custody mutations.
-            changed = await self.database(self.claim_poll, owner, marker)
-            if not changed:
+            claim = await self.database(self.claim_poll, owner, marker)
+            if claim is None:
                 return
+            woken, retries = claim
             claimed = True
             record = await self.database(self.wallets.store.get, owner)
             if not record or record['status'] != 'active':
                 return
             self.wallets.relay(record['material']['relay'])
-            if getattr(self.wallets.backend, 'inbox_phases', False):
+            phased = getattr(self.wallets.backend, 'inbox_phases', False)
+            if phased:
                 phases = ((self.cash_available, 'discover_ecash'),
                           (self.clear_available, 'discover_clear'),
                           (self.cash_available, 'settle_ecash'),
@@ -199,7 +253,9 @@ class EcashReceiver:
                 phases = ((self.cash_available, 'receive_ecash'),
                           (self.clear_available, 'receive_clear'))
             for enabled, method in phases:
-                if not enabled:
+                retry = retries.get(method)
+                force = woken and method in DISCOVERY
+                if not enabled or (retry and not force and retry['next_poll'] > time.time()):
                     continue
                 if lease is None:
                     # Give foreground requests a chance between inbox phases.
@@ -216,14 +272,19 @@ class EcashReceiver:
                     self.wallets.relay(record['material']['relay'])
                 try:
                     result = await self.phase(owner, lease, method, record['material'])
-                    if isinstance(result, dict) and result.get('retry_pending'):
-                        failed = True
+                    result = result if isinstance(result, dict) else {}
+                    pending = bool(result.get('retry_pending'))
                 except Exception as exc:
-                    failed = True
+                    result = {}
+                    pending = True
                     logger.warning('Acorn inbox phase=%s retry error_type=%s', method, type(exc).__name__)
-                finally:
-                    await self.database(self.wallets.store.release, owner, lease)
-                    lease = None
+
+                if not phased:
+                    failed |= pending
+                else:
+                    await self.update_retries(owner, method, retries, pending, result)
+                await self.database(self.wallets.store.release, owner, lease)
+                lease = None
         except Exception as exc:
             failed = True
             # Never log bearer tokens, decrypted events, keys or provider text.

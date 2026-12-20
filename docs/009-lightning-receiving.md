@@ -50,14 +50,28 @@ Users do not need an active browser or Google session. The balance page reads th
 
 ## Restarts and retries
 
-Ecash inbox settlement translates Acorn's unresolved `pending_count` into the
-scheduler's `retry_pending` signal. With the default 30-second inbox interval,
-repeated unresolved settlement backs off to 60, 120, 240, then 300 seconds rather
-than reporting every pending result as successful. Retry state survives restart;
-successful resolution resets it, and explicit wakes can bring work forward.
-This delays the whole wallet inbox, including discovery of new external transfers
-while earlier receipts remain pending. Look for `phase=settle_ecash status=retry`
-in app logs. No receipts are removed by this scheduling change.
+Cash discovery, Clear discovery and their two settlement steps each have an
+independent retry timer per wallet. For example, a pending 1-sat Cash receipt
+can wait five minutes for another settlement attempt while OakGate continues
+checking for new Clear credits every 30 seconds by default. These intervals
+start after work completes. A busy wallet, queue load or slow network can add
+time. The same custody lease still serializes wallet operations.
+
+Acorn's unresolved Cash `pending_count` becomes `retry_pending`. A pending
+result or exception backs off just that step for 60, 120, 240 and then 300
+seconds at the default interval. The step runs on the first eligible pass.
+Success clears its timer. An explicit wake brings discovery forward. When
+Acorn reports provisional Cash or stored Clear receipts, OakGate also brings
+forward the corresponding settlement, even if foreground work intervenes.
+Clear still processes one pending receipt per pass in rotation.
+
+The existing `ecash_inboxes` table stores the wallet schedule under the
+original owner key and temporary retry rows under
+`inbox:<phase>:<owner>`. Only the original key joins an active wallet.
+Use that join for wallet counts. Retry rows contain timing and failure counts,
+never proofs or receipt contents. No migration is needed. An existing cooldown
+can run out once after deployment unless a wake arrives first. Look for
+`phase=settle_ecash status=retry` alongside successful discovery in the logs.
 
 The Acorn NUT-07 helper also pauses an endpoint for at least 60 seconds after
 exhausting rate-limit retries, honoring longer server delays. That cooldown is
@@ -211,7 +225,7 @@ time, but omit provider error text and wallet secrets.
 
 Inbox polling starts its cooldown after processing finishes, so a slow run cannot
 immediately reacquire the wallet just because its original interval elapsed.
-Consecutive failed runs back off to five minutes (or the configured interval if
+Consecutive wallet-wide failures (such as failure to load the wallet) back off to five minutes (or the configured interval if
 longer). Schedule and failure count survive restart; an explicit inbox wake during
 a run is preserved. No pending payment is deleted or declared failed merely to
 free a wallet lock. Inbox lease renewal and cancellation behavior are described

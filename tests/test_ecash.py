@@ -1,7 +1,7 @@
 import asyncio
 from unittest.mock import AsyncMock
 
-from app.ecash import EcashReceiver
+from app.ecash import EcashReceiver, retry_key
 from app.wallets import AcornBackend
 from test_wallets import setup, login, form
 
@@ -96,7 +96,81 @@ def test_adapter_stages_then_reconciles_through_acorn(monkeypatch):
     asyncio.run(run())
 
 
+def test_wake_during_discovery_failure_survives_retry(tmp_path, monkeypatch):
+    async def run():
+        client, sessions, service, backend = setup(tmp_path)
+        ready(backend)
+        backend.inbox_phases = backend.clear_receiving_available = True
+        backend.discover_ecash = AsyncMock(return_value={})
+        backend.settle_ecash = AsyncMock(return_value={})
+        backend.settle_clear = AsyncMock(return_value={})
+        monkeypatch.setattr('app.ecash.asyncio.sleep', AsyncMock())
+        async with client:
+            owner = await login(client, sessions)
+            await client.post('/account/acorn/create', data=form())
+            receiver = EcashReceiver(service)
+            assert receiver.due() == [owner]
+
+            async def interrupted(material):
+                receiver.wake_owner(owner)
+                raise TimeoutError()
+
+            backend.discover_clear = AsyncMock(side_effect=interrupted)
+            await receiver.process(owner)
+            assert receiver.due() == [owner]
+            backend.discover_clear.side_effect = None
+            backend.discover_clear.return_value = {'stored_count': 1}
+            await receiver.process(owner)
+            assert backend.discover_clear.await_count == 2
+            assert backend.settle_clear.await_count == 2
+            assert receiver.due() == []
+    asyncio.run(run())
+
+
+def test_new_receipts_wake_only_matching_settlement(tmp_path, monkeypatch):
+    async def run():
+        client, sessions, service, backend = setup(tmp_path)
+        ready(backend)
+        backend.inbox_phases = backend.clear_receiving_available = True
+        backend.discover_ecash = AsyncMock(return_value={})
+        backend.discover_clear = AsyncMock(return_value={})
+        backend.settle_ecash = AsyncMock(return_value={'retry_pending': True})
+        backend.settle_clear = AsyncMock(side_effect=TimeoutError())
+        monkeypatch.setattr('app.ecash.asyncio.sleep', AsyncMock())
+        async with client:
+            owner = await login(client, sessions)
+            await client.post('/account/acorn/create', data=form())
+            receiver = EcashReceiver(service)
+            assert receiver.due() == [owner]
+            await receiver.process(owner)
+
+            async def wake():
+                receiver.wake_owner(owner)
+                assert receiver.due() == [owner]
+                await EcashReceiver(service).process(owner)
+
+            # A wake without new receipts must not hammer either mint.
+            await wake()
+            assert backend.settle_ecash.await_count == backend.settle_clear.await_count == 1
+            backend.discover_ecash.return_value = {'provisional_count': 1}
+            backend.settle_ecash.return_value = {'retry_pending': False}
+            await wake()
+            assert backend.settle_ecash.await_count == 2
+            assert backend.settle_clear.await_count == 1
+            backend.discover_ecash.return_value = {}
+            backend.discover_clear.return_value = {'stored_count': 1}
+            backend.settle_clear.side_effect = None
+            backend.settle_clear.return_value = {'accepted_count': 1}
+            await wake()
+            assert backend.settle_ecash.await_count == 3
+            assert backend.settle_clear.await_count == 2
+            with service.store.connect() as db:
+                assert [r['owner'] for r in db.execute('SELECT owner FROM ecash_inboxes')] == [owner]
+    asyncio.run(run())
+
+
 def test_pending_ecash_uses_persistent_backoff(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv('OAKGATE_ECASH_POLL_SECONDS', '30')
     async def run():
         from types import SimpleNamespace
         import time
@@ -115,23 +189,42 @@ def test_pending_ecash_uses_persistent_backoff(tmp_path, monkeypatch, caplog):
         async with client:
             owner = await login(client, sessions)
             await client.post('/account/acorn/create', data=form())
-            receiver = EcashReceiver(service)
-            receiver.due()
-            for failures in range(1, 5):
-                receiver.wake_owner(owner)
-                started = time.time()
+            clock = [time.time()]
+            monkeypatch.setattr('app.ecash.time.time', lambda: clock[0])
+            backend.clear_receiving_available = True
+            backend.discover_clear = AsyncMock(return_value={})
+            backend.settle_clear = AsyncMock(return_value={})
+            key = retry_key(owner, 'settle_ecash')
+            for failures, delay in enumerate((60, 120, 240, 300, 300), 1):
+                receiver = EcashReceiver(service)
+                assert receiver.due() == [owner]
                 await receiver.process(owner)
                 with service.store.connect() as db:
                     row = db.execute('SELECT failures,next_poll FROM ecash_inboxes WHERE owner=?',
                                      (owner,)).fetchone()
-                assert row['failures'] == failures
-                assert row['next_poll'] >= started + min(receiver.interval * 2 ** failures, 300)
+                    retry = db.execute('SELECT failures,next_poll FROM ecash_inboxes WHERE owner=?',
+                                       (key,)).fetchone()
+                assert row['failures'] == 0
+                assert row['next_poll'] == clock[0] + 30
+                assert retry['failures'] == failures
+                assert retry['next_poll'] == clock[0] + delay
+                # An external Clear payment arrives during Cash settlement backoff.
+                clock[0] += 30
+                receiver = EcashReceiver(service)
+                assert receiver.due() == [owner]
+                backend.discover_clear.return_value = {'stored_count': 1}
+                backend.settle_clear.return_value = {'accepted_count': 1}
+                await receiver.process(owner)
+                assert backend.discover_ecash.await_count == failures * 2
+                assert backend.discover_clear.await_count == failures * 2
+                assert backend.settle_clear.await_count == failures * 2
+                assert wallet.reconcile_continuity_receipts.await_count == failures
+                clock[0] = retry['next_poll']
             wallet.reconcile_continuity_receipts.return_value = {'pending_count': 0}
-            receiver.wake_owner(owner)
             await receiver.process(owner)
+            assert wallet.reconcile_continuity_receipts.await_count == 6
             with service.store.connect() as db:
-                assert db.execute('SELECT failures FROM ecash_inboxes WHERE owner=?',
-                                  (owner,)).fetchone()['failures'] == 0
+                assert db.execute('SELECT 1 FROM ecash_inboxes WHERE owner=?', (key,)).fetchone() is None
             assert 'phase=settle_ecash status=retry' in caplog.text
             assert 'SECRET' not in caplog.text
     asyncio.run(run())

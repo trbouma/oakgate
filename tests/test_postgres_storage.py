@@ -147,6 +147,8 @@ def test_postgres_nfc_pin_replay_revocation_and_restart(pg):
 
 # Run the same end-to-end business regressions against the real PG runtime role.
 @pytest.mark.parametrize('module,name', [
+    ('test_ecash','test_pending_ecash_uses_persistent_backoff'),
+    ('test_ecash','test_new_receipts_wake_only_matching_settlement'),
     ('test_wallet_ownership','test_existing_wallet_opens_without_rewriting_custody'),
     ('test_send','test_direct_send_is_reviewed_and_one_shot'),
     ('test_send','test_uncertain_send_never_retries_or_falls_back'),

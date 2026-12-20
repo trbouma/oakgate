@@ -41,7 +41,9 @@ mint remains pending for another attempt, and a cash-receiving failure does not
 prevent the Clear phase. Settlement does not require a browser or Redis session.
 Sending to another local OakGate handle wakes that recipient's inbox for prompt
 processing. External transfers are found through regular polling, normally every
-30 seconds. Queue load and relay/mint availability still determine settlement
+30 seconds. A pending Cash receipt does not extend that interval. A new stored
+Clear receipt brings Clear settlement forward independently of Cash retries.
+Queue load and relay/mint availability still determine settlement
 time; delivery success alone is not proof of redemption. Refresh Balances after
 settlement to see the spendable amount.
 
