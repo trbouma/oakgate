@@ -2995,3 +2995,93 @@ msgstr "Détails de l’ancrage et du signataire"
 
 msgid "Witness details and signed event"
 msgstr "Détails du témoin et événement signé"
+
+msgid "Payment method"
+msgstr "Mode de paiement"
+
+msgid "Automatic"
+msgstr "Automatique"
+
+msgid "Lightning only (Cash)"
+msgstr "Lightning uniquement (Espèces)"
+
+msgid "Gift payments are disabled. Check payment history before retrying."
+msgstr "Les paiements vers les cartes-cadeaux sont désactivés. Consultez l’historique des paiements avant de réessayer."
+
+msgid "Share to NFC Card with Android"
+msgstr "Partager avec une carte NFC sous Android"
+
+msgid "Current attachment:"
+msgstr "Pièce jointe actuelle :"
+
+msgid "Attached"
+msgstr "Fichier joint"
+
+msgid "Replace attachment"
+msgstr "Remplacer la pièce jointe"
+
+msgid "Replacement selected; the existing file will be replaced when you save."
+msgstr "Fichier de remplacement sélectionné. Il remplacera le fichier actuel lorsque vous enregistrerez les modifications."
+
+msgid "Your existing file will be kept. Choose a file below only if you want to replace it."
+msgstr "Votre fichier actuel sera conservé. Sélectionnez un fichier ci-dessous uniquement si vous souhaitez le remplacer."
+
+msgid "Anchor record found"
+msgstr "Document d’ancrage trouvé"
+
+msgid "Witness record found"
+msgstr "Attestation de témoin trouvée"
+
+msgid "Witness lookup incomplete"
+msgstr "Recherche de témoins incomplète"
+
+msgid "Witness events"
+msgstr "Événements de témoins"
+
+msgid "Receipt signatures and binding to the exact signed event have been verified. Witness authority, commissioning, authorization and clock accuracy have not been independently assessed. These receipts do not change the Core Record Ruleset result."
+msgstr "Les signatures des reçus et leur lien avec l’événement signé exact ont été vérifiés. L’autorité du témoin, sa mise en service, son autorisation et la précision de son horloge n’ont pas fait l’objet d’une évaluation indépendante. Ces reçus ne modifient pas le résultat du jeu de règles « Core Record Ruleset »."
+
+msgid "Discovery is limited to the configured OpenETR relays and bounded queries. Missing receipts do not prove that no witness exists; multiple copies of one receipt are not independent witnesses."
+msgstr "La recherche se limite aux relais OpenETR configurés et à la portée des requêtes effectuées. L’absence de reçus ne prouve pas qu’il n’existe aucun témoin. Plusieurs copies d’un même reçu ne constituent pas des témoignages indépendants."
+
+msgid "Witness signer"
+msgstr "Témoin signataire"
+
+msgid "Claimed observation time"
+msgstr "Heure d’observation déclarée"
+
+msgid "Claimed issuance time"
+msgstr "Heure d’émission déclarée"
+
+msgid "Observation mode"
+msgstr "Mode d’observation"
+
+msgid "Clock basis"
+msgstr "Référence de l’horloge"
+
+msgid "Claimed clock uncertainty"
+msgstr "Incertitude déclarée de l’horloge"
+
+msgid "Unspecified"
+msgstr "Non précisée"
+
+msgid "Retrieved from"
+msgstr "Source de récupération"
+
+msgid "Observed event"
+msgstr "Événement observé"
+
+msgid "Receipt event ID"
+msgstr "Identifiant de l’événement de reçu"
+
+msgid "Authorization reference (not verified)"
+msgstr "Référence de l’autorisation (non vérifiée)"
+
+msgid "Policy digest (not verified)"
+msgstr "Empreinte de la politique (non vérifiée)"
+
+msgid "Signed witness event"
+msgstr "Événement signé par le témoin"
+
+msgid "Connect an active Acorn before creating a terminal."
+msgstr "Connectez un Acorn actif avant de créer un terminal."

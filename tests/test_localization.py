@@ -168,9 +168,14 @@ def test_french_compiled_catalog_covers_current_marked_messages():
             index = 1 if node.func.id == 'error_page' else 0
             if node.func.id not in {'_', 'N_', 'gettext', 'error_page'} or len(node.args) <= index:
                 continue
-            value = node.args[index]
-            if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                messages.add(value.value)
+            # Include literal alternatives even if the other branch is dynamic.
+            values = [node.args[index]]
+            while values:
+                value = values.pop()
+                if isinstance(value, ast.IfExp):
+                    values.extend((value.body, value.orelse))
+                elif isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    messages.add(value.value)
     missing = sorted(message for message in messages if not catalog.get(message))
     missing += sorted(message for message in plurals if not all(catalog.get((message, n)) for n in (0, 1)))
     assert not missing, 'Missing compiled French translations: ' + repr(missing)
