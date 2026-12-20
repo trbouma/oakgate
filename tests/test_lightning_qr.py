@@ -14,10 +14,10 @@ def test_address_qr_encodes_lnurl_and_tracks_handle(tmp_path):
         async with client:
             owner = await login(client, sessions)
             await client.post('/account/acorn/create', data=form())
-            assert 'lightning-qr-pane' in (await client.get('/account')).text
+            assert 'class="lightning-qr"' in (await client.get('/account')).text
             assert service.store.preference(owner)
             service.store.save_handle(owner, '')
-            assert 'lightning-qr-pane' not in (await client.get('/account')).text
+            assert 'class="lightning-qr"' not in (await client.get('/account')).text
             service.store.save_handle(owner, 'Alice')
             with patch('app.wallet_routes.previews._qr_svg', wraps=record_previews._qr_svg) as qr:
                 response = await client.get('/account', headers={'host': 'untrusted.example'})
@@ -26,7 +26,9 @@ def test_address_qr_encodes_lnurl_and_tracks_handle(tmp_path):
                 prefix, data = bech32_decode(payload)
                 assert prefix == 'lnurl'
                 assert bytes(convertbits(data, 5, 8, False)).decode() == 'https://oakgate.example/.well-known/lnurlp/alice'
-                assert '<details class="lightning-qr-pane">' in response.text
+                pane = response.text.split('<details class="balance-pane" id="receipt-address">')[1].split('</details>')[0]
+                assert 'Your Receipt Address' in pane and 'alice@oakgate.example' in pane
+                assert '<div class="lightning-qr"' in pane and '<details' not in pane
                 assert '<svg' in response.text
                 assert 'Lightning payment QR code for alice@oakgate.example' in response.text
                 assert 'SECRET' not in response.text
@@ -36,5 +38,5 @@ def test_address_qr_encodes_lnurl_and_tracks_handle(tmp_path):
                 assert bytes(convertbits(data, 5, 8, False)).decode().endswith('/lnurlp/bob')
             app = client._transport.app
             app.state.payments.config = replace(app.state.payments.config, enabled=False)
-            assert 'lightning-qr-pane' not in (await client.get('/account')).text
+            assert 'class="lightning-qr"' not in (await client.get('/account')).text
     asyncio.run(run())

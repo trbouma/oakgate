@@ -2431,6 +2431,10 @@ msgid "Everyday Funds"
 msgstr "ᖃᐅᑕᒫᑦ ᑮᓇᐅᔭᐃᑦ"
 
 # Provisional UI adaptation; fluent Inuktitut speaker review required.
+msgid "Credits"
+msgstr "ᓄᓇᓕᐅᑉ ᑮᓇᐅᔭᖏᑦ"
+
+# Provisional UI adaptation; fluent Inuktitut speaker review required.
 msgid "Community Credits"
 msgstr "ᓄᓇᓕᐅᑉ ᑮᓇᐅᔭᖏᑦ"
 

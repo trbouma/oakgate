@@ -1,49 +1,82 @@
 {% extends "base.html" %}
 {% block content %}
-<h2 id="wallet-title">{{ _("Your Balances") }}</h2>
-<p><a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a></p>
-
-{% if wallet and wallet.status == "active" %}<p><a class="back-link" href="/account/send">{{ _("Send payment") }}</a></p>{% endif %}
+<h1 id="wallet-title">{{ _("Your Balances") }}</h1>
+{% if not wallet or wallet.status != 'active' %}<p><a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a></p>{% endif %}
 {% if message %}<p class="wallet-message" role="alert">{{ _(message) }}</p>{% endif %}
 {% if not wallet_enabled %}
 <p class="note">{{ _("Your account is ready. Safebox storage is being configured.") }}</p>
 {% elif wallet %}
-<section class="wallet-panel" aria-labelledby="wallet-title">
 {% if wallet.status == 'active' %}
-<h3 class="balance-heading">{{ _("Everyday Funds") }}</h3>
-{% if balance_error %}<p role="status">{{ _("Balance unavailable right now.") }}</p><p class="note">{{ _("Your Acorn is still connected. Try refreshing in a moment.") }}</p>
-{% else %}<a class="balance-link" href="/account/transactions" aria-label="{{ _('%(amount)s sats. View recent transactions') % {'amount': '{:,}'.format(balance)} }}">{% include "cash_balance.html" %}</a>{% endif %}
-<section class="receive-payment" aria-labelledby="receive-title">
-<h3 id="receive-title">{{ _("Your Receipt Address") }}</h3>
-{% if lightning_address %}<p class="lightning-address">{{ lightning_address }}</p>
-{% if lightning_qr %}<details class="lightning-qr-pane">
-<summary>{{ _("Show payment QR code") }}</summary>
-<div class="lightning-qr" role="img" aria-label="{{ _('Lightning payment QR code for %(address)s') % {'address': lightning_address} }}">{{ lightning_qr | safe }}</div>
-<p class="note">{{ _("Scan with a Lightning wallet to pay this address.") }}</p>
-</details>{% endif %}
-{% else %}<p class="note">{{ _("Choose a") }} <a href="/account/preferences">{{ _("handle in Preferences") }}</a> {{ _("to receive payments at your OakGate address. Receiving requires this instance’s HTTPS domain.") }}</p>{% endif %}
-</section>
-<section class="clear-balances" aria-labelledby="clear-title">
-<h3 id="clear-title" class="balance-heading">{{ _("Community Credits") }}</h3>
-{% if clear_error %}<p role="status">{{ _("Clear balances unavailable right now. Try refreshing in a moment.") }}</p>
-{% elif clear_balances %}
-{% for item in clear_balances %}
-<article class="clear-balance-row">
-<h4>{{ item.display_name }}</h4>
-<a class="balance-link" href="/account/clear-transactions?asset={{ item.asset_id }}" aria-label="{{ _('View recent transactions') }}"><p class="clear-amount">{{ '{:,}'.format(item.amount) }} <span>{{ item.display_unit }}</span></p></a>
-<a class="back-link clear-send" href="/account/send?asset={{ item.asset_id }}">{{ _("Send %(unit)s") % {"unit": item.display_unit} }}</a>
-<details><summary>{{ _("Asset details") }}</summary><p>{{ item.mint }}</p><p>{{ _("Unit:") }} {{ item.unit }}</p>{% if item.keyset_id %}<p>{{ _("Keyset:") }} {{ item.keyset_id }}</p>{% endif %}</details>
-</article>
-{% endfor %}
-{% else %}<p class="note">{{ _("No Clear balances yet.") }}</p>{% endif %}
-</section>
-<a class="secondary-action" href="/account">{{ _("Refresh balances") }}</a>
+<div class="balance-overview">
+  <details class="balance-pane" id="receipt-address">
+    <summary class="balance-entry">
+      <svg class="balance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4m-7 0v4h3m4-7v-1m0 8h-1"/></svg>
+      <span>{{ _("Your Receipt Address") }}</span>
+    </summary>
+    <div class="receipt-body">
+    {% if lightning_address %}
+      <p class="lightning-address">{{ lightning_address }}</p>
+      {% if lightning_qr %}
+      <div class="lightning-qr" role="img" aria-label="{{ _('Lightning payment QR code for %(address)s') % {'address': lightning_address} }}">{{ lightning_qr | safe }}</div>
+      <p class="note">{{ _("Scan with a Lightning wallet to pay this address.") }}</p>
+      {% endif %}
+    {% else %}
+      <p class="note">{{ _("Choose a") }} <a href="/account/preferences">{{ _("handle in Preferences") }}</a> {{ _("to receive payments at your OakGate address. Receiving requires this instance’s HTTPS domain.") }}</p>
+    {% endif %}
+    </div>
+  </details>
+
+  <a class="balance-pane balance-entry funds-link" href="/account/transactions">
+    <svg class="balance-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v12H5a2 2 0 0 1-2-2V6"/><path d="M21 12h-5a2 2 0 0 0 0 4h5z"/></svg>
+    <div>
+      <span>{{ _("Cash") }}</span>
+      {% if balance_error %}<p role="status">{{ _("Balance unavailable right now.") }}</p>
+      {% else %}{% include "cash_balance.html" %}{% endif %}
+    </div>
+  </a>
+
+  <details class="balance-pane" id="community-credits"{% if credits_open or clear_error %} open{% endif %}>
+    <summary class="balance-entry">
+      <svg class="balance-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+      <span>{{ _("Credits") }}</span>
+      {% if not clear_error %}<span class="credit-count">{{ clear_balances|length }}</span>{% endif %}
+    </summary>
+    {% if clear_error %}<p role="status">{{ _("Clear balances unavailable right now. Try refreshing in a moment.") }}</p>
+    {% elif clear_balances %}
+    {% for item in clear_balances %}
+    <article class="credit-row">
+      <a class="balance-entry credit-link" href="/account/clear-transactions?asset={{ item.asset_id }}">
+        <span class="credit-label">{{ item.display_name }}<small>{{ item.mint }}</small></span>
+        <strong>{{ '{:,}'.format(item.amount) }}{% if item.display_unit != item.display_name %} <small>{{ item.display_unit }}</small>{% endif %}</strong>
+      </a>
+      <div class="credit-actions">
+        <details>
+          <summary>{{ _("Asset details") }}</summary>
+          <p>{{ _("Unit:") }} {{ item.unit }}</p>
+          {% for part in item.parts %}
+          {% if item.parts|length > 1 %}<p>{{ part.display_name }} · {{ '{:,}'.format(part.amount) }} {{ part.display_unit }}</p>{% endif %}
+          {% if part.keyset_id %}<p>{{ _("Keyset:") }} {{ part.keyset_id }}</p>{% endif %}
+          {% endfor %}
+        </details>
+        {% if item.amount > 0 %}<a class="back-link" href="/account/send?asset={{ item.asset_id }}">{{ _("Send %(unit)s") % {"unit": item.display_unit} }}</a>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+    {% else %}<p class="note">{{ _("No Clear balances yet.") }}</p>{% endif %}
+  </details>
+  <div class="balance-tools">
+    <a class="back-link" href="/account/send">{{ _("Send payment") }}</a>
+    <a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a>
+    <a class="back-link" href="/account">{{ _("Refresh balances") }}</a>
+  </div>
+</div>
 {% else %}
+<section class="wallet-panel" aria-labelledby="wallet-title">
 <p>{{ _("Your new Acorn setup is pending.") }}</p><p class="note">{{ _("Your recovery information is saved. Retry to finish setting up the same Acorn.") }}</p>
 <form method="post" action="/account/acorn/retry" data-progress-message="{{ _('Finishing Acorn setup. Please wait…') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary-action" type="submit">{{ _("Retry setup") }}</button></form>
+</section>
 {% endif %}
 <p class="wallet-identity"><span>{{ _("Acorn public identity") }}</span><br>{{ wallet.npub }}</p>
-</section>
 {% else %}
 <p class="intro">{{ _("Bring your Acorn, or start a new one.") }}</p>
 <p class="custody-explanation">{{ _("OakGate will store your secret key and recovery phrase on your behalf. Keep your own recovery copy too.") }}</p>

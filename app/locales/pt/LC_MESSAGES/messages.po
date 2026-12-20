@@ -2361,6 +2361,9 @@ msgstr "Continuar"
 msgid "Everyday Funds"
 msgstr "Fundos do dia a dia"
 
+msgid "Credits"
+msgstr "Créditos"
+
 msgid "Community Credits"
 msgstr "Créditos comunitários"
 

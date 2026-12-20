@@ -27,9 +27,11 @@ def test_cash_page_authorization_links_and_partial_errors(tmp_path):
             assert 'Connect an Acorn' in (await client.get('/account/transactions')).text
             await client.post('/account/acorn/create', data=form())
             home = await client.get('/account')
-            assert 'href="/account/transactions"' in home.text
+            assert 'class="balance-pane balance-entry funds-link" href="/account/transactions"' in home.text
+            assert '<span>Cash</span>' in home.text and 'transaction-list' not in home.text
             page = await client.get('/account/transactions')
             assert page.status_code == 200 and page.headers['cache-control'] == 'no-store'
+            assert '<h1>Cash</h1>' in page.text and 'Back to balances' in page.text
             assert page.text.count('<article class="transaction-card') == 10
             assert '1,234' in page.text and 'href="/account" aria-label="1,234 sats. Back' in page.text
             assert 'Balance after' not in page.text

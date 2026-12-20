@@ -19,11 +19,22 @@ from app.clear_balances import asset_id
 router = APIRouter()
 
 
+def credit_summary(rows):
+    """Use the same mint/unit total for a balance link and its history page."""
+    display = dict(rows[0])
+    for field in ('display_name', 'display_unit'):
+        if any(row[field] != display[field] for row in rows):
+            display[field] = display['unit']
+    display['amount'] = sum(row['amount'] for row in rows)
+    return display
+
+
 async def account_page(request, session, message=None, status=200):
     service = request.app.state.wallets
     context = {**session, 'fiat_estimate': None, 'wallet_enabled': service is not None, 'wallet': None,
                'lightning_address': None, 'lightning_qr': None, 'balance': None, 'message': message, 'balance_error': False,
                'clear_balances': [], 'clear_error': False,
+               'credits_open': request.query_params.get('credits') == 'open',
                'clear_receiving': bool(request.app.state.ecash and request.app.state.ecash.clear_available), 'active_page': 'balances',
                'default_relay': service.default_relay if service else ''}
     if service:
@@ -53,7 +64,13 @@ async def account_page(request, session, message=None, status=200):
                     if isinstance(clear, Exception):
                         context['clear_error'] = True
                     else:
-                        context['clear_balances'] = [{**row, 'asset_id': asset_id(row['mint'], row['unit'])} for row in clear]
+                        groups = {}
+                        for row in clear:
+                            groups.setdefault(asset_id(row['mint'], row['unit']), []).append(row)
+                        context['clear_balances'] = [
+                            {**credit_summary(rows), 'asset_id': key, 'parts': rows}
+                            for key, rows in groups.items()
+                        ]
         except Exception:
             return error_page(request, 'Safebox storage is unavailable. Please try again shortly.', 503)
     return request.app.state.templates.TemplateResponse(
@@ -418,11 +435,7 @@ async def clear_transactions_page(request: Request, asset: str = ''):
         source = (rows or entries)[0]
         if not rows:
             rows = await service.clear_labels.resolve([{'mint': source['mint'], 'unit': source['unit'], 'amount': 0}])
-        display = dict(rows[0])
-        for field in ('display_name', 'display_unit'):
-            if any(row[field] != display[field] for row in rows):
-                display[field] = source['unit']
-        display['amount'] = sum(row['amount'] for row in rows)
+        display = credit_summary(rows)
         context = {**session, 'active_page': 'balances', 'asset': asset, 'item': display,
                    'balance_error': balance_error, 'history_error': history_error,
                    'transactions': clear_transaction_cards(entries)}

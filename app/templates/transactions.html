@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ _("Cash transactions") }}</h1>
+<h1>{{ _("Cash") }}</h1>
 {% if not connected %}
 <p class="note">{{ _("Connect an Acorn to see your cash transactions.") }}</p>
 <a class="back-link" href="/account">{{ _("Back to balances") }}</a>
 {% else %}
-<section class="wallet-panel transaction-balance" aria-label='{{ _("Everyday Funds") }}'>
-<p class="eyebrow">{{ _("Everyday Funds") }}</p>
+<section class="wallet-panel transaction-balance" aria-label='{{ _("Cash") }}'>
+<p class="eyebrow">{{ _("Cash transactions") }}</p>
 {% if balance_error %}<p role="status">{{ _("Balance unavailable right now.") }}</p><a class="back-link" href="/account">{{ _("Back to balances") }}</a>
-{% else %}<a class="balance-link" href="/account" aria-label="{{ _('%(amount)s sats. Back to balances') % {'amount': '{:,}'.format(balance)} }}">{% include "cash_balance.html" %}</a><p class="note">{{ _("Tap your balance to return home.") }}</p>{% endif %}
+{% else %}<a class="balance-link" href="/account" aria-label="{{ _('%(amount)s sats. Back to balances') % {'amount': '{:,}'.format(balance)} }}">{% include "cash_balance.html" %}</a><p><a class="back-link" href="/account">{{ _("Back to balances") }}</a></p>{% endif %}
 </section>
 <p><a class="back-link" href="/account/send">{{ _("Send payment") }}</a></p>
 <section class="transaction-list" aria-labelledby="transactions-title">

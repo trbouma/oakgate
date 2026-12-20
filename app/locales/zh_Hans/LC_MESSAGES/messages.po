@@ -2345,6 +2345,9 @@ msgstr "继续"
 msgid "Everyday Funds"
 msgstr "日常资金"
 
+msgid "Credits"
+msgstr "积分"
+
 msgid "Community Credits"
 msgstr "社区积分"
 

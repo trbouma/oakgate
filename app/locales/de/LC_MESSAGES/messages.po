@@ -2364,6 +2364,9 @@ msgstr "Weiter"
 msgid "Everyday Funds"
 msgstr "Geld für den Alltag"
 
+msgid "Credits"
+msgstr "Gutschriften"
+
 msgid "Community Credits"
 msgstr "Gemeinschaftsguthaben"
 
