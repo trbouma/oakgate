@@ -16,6 +16,9 @@ At a laptop, ask your friend for their payment address and enter it in
 **Send**. You can review the payment there too. You don't need to install
 the app or pair a card to use an address.
 
+If your friend runs a standalone Acorn, ask for their wallet’s public key
+(npub). [See how to pay by npub and receive a payment back](standalone-acorn-payments.md).
+
 ## Which option should I use?
 
 | I want to… | Where to start |

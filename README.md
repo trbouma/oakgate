@@ -91,6 +91,8 @@ This refuses tracked working-tree changes, pulls fast-forward updates, and rebui
 
 ## Pay an Acorn wallet by npub
 
+[Follow a live payment round trip](docs/standalone-acorn-payments.md) · [Milestone 078](docs/078-standalone-acorn-payments.md)
+
 On **Send payment**, choose Cash or a Clear balance, leave **Automatic**
 selected and paste the recipient’s **Acorn public identity** from their
 Balances page into **Payment address**. Check the full npub and amount

@@ -134,6 +134,12 @@ OakGate adds a managed experience around Acorn's capabilities. Safebox Web repre
 
 </div>
 
+## Two wallets, one round trip
+
+One person uses OakGate. The other manages their own Acorn wallet.
+[Follow Cash and Clear Brazil credits in both directions](standalone-acorn-payments.md)
+and see why the two people could pay each other without joining the same service.
+
 ## One card, two ways to pay
 
 Tap a gift card at a shop to spend Cash or community credits. Tap it

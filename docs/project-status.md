@@ -14,6 +14,7 @@ that every integration and failure mode has been tested.
 | Sign-in | Keycloak with Google, email registration and recovery, and enrolled NFC card authentication; operator reported successful login flows and logout |
 | Acorn custody | Create/connect, encrypted custody storage and balance readback; operator confirmed an existing Acorn's displayed balance matched |
 | Payments | Cash and Clear sending/receiving, direct ecash, Lightning and recovery journals implemented; operator reported successful external-wallet Lightning payments and Clear requests with history on both sides |
+| [Standalone Acorn payments](standalone-acorn-payments.md) | Cash and Clear Brazil credits travelled both ways in a live test. OakGate used the Acorn npub and Acorn used the OakGate payment address. [Milestone 078](078-standalone-acorn-payments.md) |
 | Zaps | Receipt handling implemented; independent end-to-end verification remains a deployment check rather than inferred from a successful ordinary Lightning payment |
 | Records | Creation, attachment preview, update, deletion, sharing and presentation through Acorn; operator reported attachment display and accepted sharing working |
 | POS | Browser-bound activation, receiving, NFC issuance, balance lookup and card payment flows implemented; operator reported activation, card issuance and balance lookup working |
