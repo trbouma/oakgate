@@ -34,6 +34,18 @@ Clear Brazil used mint `https://brazil-mint.safebox.dev` and unit
 spendable state with no pending Clear receipt. Sending 1 back left 2.
 No Clear fee was observed.
 
+## Wallet identity and the delivery path
+
+The pilot illustrates Mainstay’s [Invariant Identity and Dynamic Resolution](https://github.com/trbouma/mainstay/blob/main/docs/INVARIANT-IDENTITY-AND-DYNAMIC-RESOLUTION.md).
+The Acorn’s **npub** identified the wallet. Its signed inbox list told
+OakGate where to deliver the payment. OakGate verified the signature
+against that key and checked the advertised relay against its own policy.
+
+Spurline served three roles in this test. It stored encrypted wallet data
+as the home relay, answered the lookup and received encrypted payments
+as the inbox relay. The pilot demonstrated signed route discovery on one
+relay. It did not test moving the wallet or changing its inbox.
+
 ## OakGate to Acorn · discovery by public key
 
 1. The Acorn CLI generated a fresh wallet using `wss://spurline.safebox.dev`

@@ -36,6 +36,19 @@ payment address, trying candidate relays can miss a valid announcement.
 A miss says nothing about whether the wallet exists. Even the correct
 hostname cannot replace a missing signed announcement in the direct flow.
 
+## What stays stable when the route changes?
+
+Mainstay’s [Invariant Identity and Dynamic Resolution](https://github.com/trbouma/mainstay/blob/main/docs/INVARIANT-IDENTITY-AND-DYNAMIC-RESOLUTION.md)
+separates the wallet’s identity from the paths used to reach it. A sender
+can keep the **npub** in a contact list and resolve the current inbox
+when preparing a payment. The recipient can change the inbox by signing
+a replacement list with the same key, without moving wallet data or
+asking contacts to update the npub.
+
+This proposal concerns where the sender can find that signed list.
+A discovery relay can return a copy. The wallet owner signs the routing
+choice, and OakGate decides whether it can use the advertised route.
+
 ## A possible next step
 
 Suppose a standalone Acorn uses `relay.getsafebox.app` for delivery and
