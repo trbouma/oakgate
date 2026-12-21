@@ -2384,3 +2384,9 @@ msgstr "Questo modulo è scaduto. Apri di nuovo le Ricevute."
 
 msgid "Approve card pairing"
 msgstr "Approva l’associazione della carta"
+
+#: app/templates/account.html
+msgid "available balance"
+msgid_plural "available balances"
+msgstr[0] "saldo disponibile"
+msgstr[1] "saldi disponibili"

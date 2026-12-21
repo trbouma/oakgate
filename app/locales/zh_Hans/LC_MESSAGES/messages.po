@@ -2368,3 +2368,8 @@ msgstr "此表单已过期。请重新打开回执。"
 
 msgid "Approve card pairing"
 msgstr "批准卡片配对"
+
+#: app/templates/account.html
+msgid "available balance"
+msgid_plural "available balances"
+msgstr[0] "项可用余额"

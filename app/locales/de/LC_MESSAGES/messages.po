@@ -2387,3 +2387,9 @@ msgstr "Dieses Formular ist abgelaufen. Öffnen Sie die Belege erneut."
 
 msgid "Approve card pairing"
 msgstr "Kartenkopplung bestätigen"
+
+#: app/templates/account.html
+msgid "available balance"
+msgid_plural "available balances"
+msgstr[0] "verfügbares Guthaben"
+msgstr[1] "verfügbare Guthaben"

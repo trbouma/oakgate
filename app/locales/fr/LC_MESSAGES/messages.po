@@ -3085,3 +3085,9 @@ msgstr "Événement signé par le témoin"
 
 msgid "Connect an active Acorn before creating a terminal."
 msgstr "Connectez un Acorn actif avant de créer un terminal."
+
+#: app/templates/account.html
+msgid "available balance"
+msgid_plural "available balances"
+msgstr[0] "solde disponible"
+msgstr[1] "soldes disponibles"

@@ -644,11 +644,12 @@ body:not(.landing) > header { padding-block: 12px; gap: 12px; }
 .balance-pane > p, .receipt-body { padding:0 18px 16px; margin:0; }
 .receipt-body p { margin:0; }
 .receipt-body a { text-decoration:underline; }
-.funds-link .cash-balance { font-size:clamp(1.55rem,5vw,2.15rem); margin:4px 0 0; font-variant-numeric:tabular-nums; }
-.funds-link .cash-balance span { font-size:1rem; }
+.balance-title { margin:6px 2px -4px; font-size:1.15rem; font-weight:650; text-align:left; }
+#community-credits { scroll-margin-top:3.5rem; }
+.funds-link .cash-balance, .credit-count { font-size:clamp(1.55rem,5vw,2.15rem); margin:0; font-variant-numeric:tabular-nums; }
+.funds-link .cash-balance span, .credit-count span { font-size:1rem; font-weight:400; }
 .funds-link .cash-sats, .funds-link .note, .funds-link [role=status] { margin:4px 0 0; font-weight:400; }
 .funds-link .cash-sats { font-size:1rem; }
-.credit-count { font-size:.875rem; border-radius:20px; background:var(--surface-soft); color:var(--link); min-width:28px; padding:4px 8px; text-align:center; }
 .credit-row { border-top:1px solid var(--border); }
 .credit-link { padding-bottom:10px; font-size:1rem; }
 .credit-link small { display:block; color:var(--muted); font-size:.8125rem; font-weight:400; margin-top:3px; }

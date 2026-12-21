@@ -19,8 +19,9 @@ def test_clear_history_is_scoped_ordered_and_safe(tmp_path):
         url = '/account/clear-transactions?asset='+asset_id(MINT, UNIT)
         async with aclosing(client):
             home = await client.get('/account')
-            pane = home.text.split('<details class="balance-pane" id="community-credits">')[1]
-            assert '<span>Credits</span>' in pane and pane.count(url) == 1
+            before, pane = home.text.split('<details class="balance-pane" id="community-credits">')
+            assert 'id="credits-heading">Credits</h2>' in before
+            assert '1 <span>available balance</span>' in pane and pane.count(url) == 1
             link = pane.split(url)[1].split('</a>')[0]
             assert 'Community credits' in link and '12 <small>credits' in link and MINT in link
             assert '5 credits' in pane and '7 credits' in pane
@@ -86,7 +87,7 @@ def test_credit_links_keep_identical_labels_and_units_at_different_mints_separat
         async with aclosing(client):
             home = (await client.get('/account')).text
             assert home.count('class="balance-entry credit-link"') == 2
-            assert '<span class="credit-count">2</span>' in home
+            assert '2 <span>available balances</span>' in home
             for mint, total, shown, hidden in [(MINT, 12, 'First issuer', 'Second issuer'),
                                                 (other, 42, 'Second issuer', 'First issuer')]:
                 url = '/account/clear-transactions?asset=' + asset_id(mint, UNIT)

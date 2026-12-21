@@ -2384,3 +2384,9 @@ msgstr "Este formulário expirou. Abra novamente os Recibos."
 
 msgid "Approve card pairing"
 msgstr "Aprovar a associação do cartão"
+
+#: app/templates/account.html
+msgid "available balance"
+msgid_plural "available balances"
+msgstr[0] "saldo disponível"
+msgstr[1] "saldos disponíveis"

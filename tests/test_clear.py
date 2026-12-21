@@ -88,12 +88,21 @@ def test_clear_balance_rendering_and_independent_failures(tmp_path):
             backend.clear_balances.side_effect = TimeoutError
             page = await client.get('/account')
             assert 'Clear balances unavailable' in page.text and '1,234' in page.text
+            assert 'class="credit-count"' not in page.text
             backend.down = True
             backend.clear_balances.side_effect = None
             page = await client.get('/account')
             assert 'Balance unavailable' in page.text and 'Community meals' in page.text
+            backend.clear_balances.return_value = balances() + [
+                {'mint': 'https://mint.example', 'unit': 'cmu-empty', 'amount': 0, 'keysets': []}
+            ]
+            page = await client.get('/account')
+            assert '1 <span>available balance</span>' in page.text
+            assert 'cmu-empty' in page.text
             backend.clear_balances.return_value = []
-            assert 'No Clear balances yet.' in (await client.get('/account')).text
+            page = await client.get('/account')
+            assert 'No Clear balances yet.' in page.text
+            assert '0 <span>available balances</span>' in page.text
     asyncio.run(run())
 
 

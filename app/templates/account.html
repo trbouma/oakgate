@@ -26,20 +26,25 @@
     </div>
   </details>
 
-  <a class="balance-pane balance-entry funds-link" href="/account/transactions">
+  <h2 class="balance-title" id="cash-heading">{{ _("Cash") }}</h2>
+  <a class="balance-pane balance-entry funds-link" href="/account/transactions" aria-labelledby="cash-heading cash-amount">
     <svg class="balance-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v12H5a2 2 0 0 1-2-2V6"/><path d="M21 12h-5a2 2 0 0 0 0 4h5z"/></svg>
-    <div>
-      <span>{{ _("Cash") }}</span>
+    <div id="cash-amount">
       {% if balance_error %}<p role="status">{{ _("Balance unavailable right now.") }}</p>
       {% else %}{% include "cash_balance.html" %}{% endif %}
     </div>
   </a>
 
+  <h2 class="balance-title" id="credits-heading">{{ _("Credits") }}</h2>
   <details class="balance-pane" id="community-credits"{% if credits_open or clear_error %} open{% endif %}>
-    <summary class="balance-entry">
+    <summary class="balance-entry" aria-labelledby="credits-heading credit-count">
       <svg class="balance-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
-      <span>{{ _("Credits") }}</span>
-      {% if not clear_error %}<span class="credit-count">{{ clear_balances|length }}</span>{% endif %}
+      {% if clear_error %}
+      <span id="credit-count">{{ _("Balance unavailable right now.") }}</span>
+      {% else %}
+      {% set count = clear_balances|selectattr("amount", "gt", 0)|list|length %}
+      <span id="credit-count" class="credit-count">{{ '{:,}'.format(count) }} <span>{{ ngettext("available balance", "available balances", count) }}</span></span>
+      {% endif %}
     </summary>
     {% if clear_error %}<p role="status">{{ _("Clear balances unavailable right now. Try refreshing in a moment.") }}</p>
     {% elif clear_balances %}
