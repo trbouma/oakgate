@@ -101,23 +101,31 @@ receive without a handle. Inactive and bearer wallets cannot use this
 path. Social profile preferences never grant payment authority.
 
 If the key is unknown, **Try a relay** appears for Cash and externally
-transferable Clear balances. Enter a public hostname such as
-`relay.getsafebox.app` or a secure `wss://` URL and choose **Review payment**.
-The relay sees the public key you search for. No wallet secrets, amount
-or comment are included in that query. If lookup fails, change the relay
-and retry. No payment is submitted during lookup.
+transferable Clear balances. Choose how to look up the recipient.
 
-OakGate reads the signed kind-0 profile for the exact key. It uses
-`nip05` and `lud16` only as address hints. The destination’s HTTPS
-Safebox directory must confirm the same wallet key, the selected
-payment capability and unit, and a delivery relay in
-`OAKGATE_ALLOWED_RELAYS`. Entering a search relay never adds it to that
-list. An inbox relay announcement alone is insufficient. If verification
-fails, ask the recipient for their Safebox payment address.
+- **Directory lookup (default).** Enter a public hostname or secure
+  `wss://` URL. OakGate uses the signed kind-0 profile’s `nip05` and
+  `lud16` as hints. The HTTPS Safebox directory must confirm the key,
+  payment capability, unit and an approved delivery relay.
+- **Use signed inbox directly.** Choose this for a standalone Acorn
+  without a directory address. Leave the field blank to search the
+  instance’s default relay or enter a public relay such as
+  `spurline.safebox.dev`. Choose **Review payment**. OakGate checks
+  the signature and author of the latest kind-10050 inbox announcement
+  returned by that relay and selects an approved relay from its list.
+  The search relay sees the public key. It may only have an older copy
+  of the announcement.
 
-Check the npub and resolved address on the review screen. OakGate
-rechecks the directory before sending and refuses changed destinations.
-An npub never falls back to Lightning.
+Check the full npub, amount and delivery relay before confirming a direct
+payment. A signed inbox establishes where the key holder wants messages
+delivered. It does not prove the recipient runs Acorn, accepts the selected
+asset or will redeem the funds. Confirm those details with the recipient
+first. OakGate checks the same announcement again before sending. If the
+event or destination changes, start a new review.
+
+Both paths require a delivery relay in `OAKGATE_ALLOWED_RELAYS`.
+Entering a search relay never adds it to that list. No funds are sent
+during lookup. An npub never falls back to Lightning.
 
 ## Diagnosing uncertain outgoing payments
 

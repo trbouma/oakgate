@@ -2442,3 +2442,23 @@ msgstr "Impossibile verificare un percorso di pagamento per questo npub e saldo.
 #: app/send.py
 msgid "Could not verify the recipient again. No payment was sent."
 msgstr "Impossibile verificare nuovamente il destinatario. Nessun pagamento inviato."
+
+#: app/templates/send.html
+msgid "Use signed inbox directly"
+msgstr "Usa direttamente la casella firmata"
+
+#: app/templates/send.html
+msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
+msgstr "Salta la directory dei portafogli. Lascia vuoto il campo per cercare sul relay predefinito."
+
+#: app/templates/send.html
+msgid "Signed inbox"
+msgstr "Casella firmata"
+
+#: app/templates/send.html
+msgid "The key holder signed this inbox. Check that their wallet accepts this balance. You may lose funds if it does not."
+msgstr "Il titolare della chiave ha firmato questa casella. Verifica che il portafoglio accetti questo saldo per evitare di perdere i fondi."
+
+#: app/send.py
+msgid "No signed inbox with an approved delivery relay was found. Try another relay."
+msgstr "Nessuna casella firmata con un relay di consegna autorizzato. Prova un altro relay."

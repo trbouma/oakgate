@@ -13,6 +13,12 @@
 <code class="breakable">{{ payment.address }}</code>
 </details>
 {% else %}<p class="breakable">{{ payment.address }}</p>{% endif %}
+{% if payment.inbox_relay %}
+<p class="breakable"><strong>{{ _("Signed inbox") }}</strong> · {{ payment.inbox_relay }}</p>
+{% if payment.state == 'prepared' %}
+<p role="alert">{{ _("The key holder signed this inbox. Check that their wallet accepts this balance. You may lose funds if it does not.") }}</p>
+{% endif %}
+{% endif %}
 {% if payment.wallet_address %}<p class="breakable">{{ _("Payment address") }} · {{ payment.wallet_address }}</p>{% endif %}
 <p>{% if payment.route in ['clear', 'clear-request'] %}{{ _('Clear payment') }}{% else %}{{ _('Direct ecash') if payment.route == 'ecash' else _('Lightning') }}{% endif %}</p>
 {% if payment.route in ['clear', 'clear-request'] %}<details><summary>{{ _('Asset details') }}</summary><p class="breakable">{{ payment.mint }}</p><p class="breakable">{{ payment.unit }}</p></details>{% endif %}
@@ -48,7 +54,9 @@
 <p id="address-help" class="note">{{ _("Enter a payment address or an Acorn wallet npub.") }}</p>
 {% if values.npub_relay is defined %}
 <label for="npub-relay">{{ _("Try a relay") }}</label>
-<input id="npub-relay" name="npub_relay" type="text" inputmode="url" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="none" autofocus placeholder="relay.getsafebox.app" value="{{ values.npub_relay }}" aria-describedby="relay-help">
+<input id="npub-relay" name="npub_relay" type="text" inputmode="url" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="none" autofocus placeholder="{{ values.relay_example }}" value="{{ values.npub_relay }}" aria-describedby="relay-help">
+<label class="custody-check review-ack"><input name="direct_inbox" type="checkbox" value="1"{% if values.direct_inbox %} checked{% endif %}><span>{{ _("Use signed inbox directly") }}</span></label>
+<p class="note">{{ _("Skip the wallet directory. Leave the relay blank to search the default relay.") }}</p>
 <p class="note" id="relay-help">{{ _("Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent.") }}</p>
 {% endif %}
 <label for="amount">{{ _("Amount (whole units)") }}</label><input id="amount" name="amount" type="number" inputmode="numeric" min="1" step="1" required value="{{ values.amount | default('') }}">

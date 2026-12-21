@@ -2425,3 +2425,23 @@ msgstr "无法验证此 npub 和余额的付款路径。请尝试其他中继。
 #: app/send.py
 msgid "Could not verify the recipient again. No payment was sent."
 msgstr "无法再次验证收款人。未发送付款。"
+
+#: app/templates/send.html
+msgid "Use signed inbox directly"
+msgstr "直接使用已签名的收件箱"
+
+#: app/templates/send.html
+msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
+msgstr "跳过钱包目录。将中继字段留空可搜索默认中继。"
+
+#: app/templates/send.html
+msgid "Signed inbox"
+msgstr "已签名的收件箱"
+
+#: app/templates/send.html
+msgid "The key holder signed this inbox. Check that their wallet accepts this balance. You may lose funds if it does not."
+msgstr "密钥持有人已签署此收件箱信息。请确认对方的钱包支持接收此余额，否则可能损失资金。"
+
+#: app/send.py
+msgid "No signed inbox with an approved delivery relay was found. Try another relay."
+msgstr "未找到使用获准投递中继的已签名收件箱。请尝试其他中继。"

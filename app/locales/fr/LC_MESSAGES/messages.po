@@ -3143,3 +3143,23 @@ msgstr "Impossible de vérifier le paiement pour ce npub et ce solde. Essayez un
 #: app/send.py
 msgid "Could not verify the recipient again. No payment was sent."
 msgstr "Impossible de reconfirmer le destinataire. Aucun paiement n’a été envoyé."
+
+#: app/templates/send.html
+msgid "Use signed inbox directly"
+msgstr "Utiliser directement la boîte de réception signée"
+
+#: app/templates/send.html
+msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
+msgstr "Cette option ignore l’annuaire des portefeuilles. Laissez le champ vide pour interroger le relais par défaut."
+
+#: app/templates/send.html
+msgid "Signed inbox"
+msgstr "Boîte de réception signée"
+
+#: app/templates/send.html
+msgid "The key holder signed this inbox. Check that their wallet accepts this balance. You may lose funds if it does not."
+msgstr "Le titulaire de la clé a signé cette boîte de réception. Vérifiez que son portefeuille accepte ce solde, sinon vous risquez de perdre les fonds."
+
+#: app/send.py
+msgid "No signed inbox with an approved delivery relay was found. Try another relay."
+msgstr "Aucune boîte de réception signée avec un relais de livraison autorisé. Essayez un autre relais."

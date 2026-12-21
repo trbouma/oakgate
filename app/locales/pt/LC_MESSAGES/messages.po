@@ -2442,3 +2442,23 @@ msgstr "Não foi possível verificar uma rota de pagamento para este npub e sald
 #: app/send.py
 msgid "Could not verify the recipient again. No payment was sent."
 msgstr "Não foi possível verificar o destinatário novamente. Nenhum pagamento foi enviado."
+
+#: app/templates/send.html
+msgid "Use signed inbox directly"
+msgstr "Usar diretamente a caixa de entrada assinada"
+
+#: app/templates/send.html
+msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
+msgstr "Ignora o diretório de carteiras. Deixe o campo vazio para consultar o relay padrão."
+
+#: app/templates/send.html
+msgid "Signed inbox"
+msgstr "Caixa de entrada assinada"
+
+#: app/templates/send.html
+msgid "The key holder signed this inbox. Check that their wallet accepts this balance. You may lose funds if it does not."
+msgstr "O titular da chave assinou esta caixa de entrada. Confira se a carteira aceita este saldo para evitar a perda dos fundos."
+
+#: app/send.py
+msgid "No signed inbox with an approved delivery relay was found. Try another relay."
+msgstr "Nenhuma caixa de entrada assinada com relay de entrega autorizado foi encontrada. Tente outro relay."

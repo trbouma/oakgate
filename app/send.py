@@ -20,7 +20,7 @@ from acorn.safebox_discovery import resolve_safebox_address, SafeboxNotFound, Sa
 
 from app.auth import current_session, error_page
 from app.identity import social_public_identity
-from app.npub_lookup import lookup_url, profile_addresses
+from app.npub_lookup import lookup_url, profile_addresses, signed_inbox
 from app.localization import N_
 from app.custody import Busy, resolve_wallet_owner
 from app.wallet_routes import checked_form
@@ -87,7 +87,7 @@ class SendService:
             return []
         return payment_assets(await self.wallets.clear_balances(record['material']))
 
-    async def prepare(self, owner, address, amount, comment, asset='', expected_pubkey=None, payment_method='auto', *, npub_relay=''):
+    async def prepare(self, owner, address, amount, comment, asset='', expected_pubkey=None, payment_method='auto', *, npub_relay='', direct_inbox=False):
         if payment_method not in {'auto', 'lightning'}:
             raise PaymentInputError('Choose a valid payment method.')
         if payment_method == 'lightning' and (asset or expected_pubkey is not None):
@@ -119,16 +119,24 @@ class SendService:
             else:
                 if selected and clear_availability(selected['mint']) == 'instance':
                     raise ClearRouteError('This Clear balance is available only within this OakGate instance and cannot be sent outside it. No value was sent.')
-                if not npub_relay.strip():
-                    raise RelayPrompt(N_('This npub cannot receive a local payment here. Try a relay to find its wallet address.'))
-                hint, relay = await self.relay_destination(npub_relay, key, selected)
-                payment.update(discovery_source='relay-npub', wallet_address=hint)
+                if direct_inbox:
+                    lookup = npub_relay.strip() or self.wallets.default_relay
+                    relay, event_id = await self.inbox_destination(lookup, key, selected)
+                    payment.update(discovery_source='signed-inbox', inbox_event=event_id,
+                                   inbox_lookup=lookup_url(lookup))
+                else:
+                    if not npub_relay.strip():
+                        raise RelayPrompt(N_('This npub cannot receive a local payment here. Try a relay to find its wallet address.'))
+                    hint, relay = await self.relay_destination(npub_relay, key, selected)
+                    payment.update(discovery_source='relay-npub', wallet_address=hint)
             if selected:
                 payment.update(self.clear_payment(key, relay, selected))
             else:
                 payment.update(route=route, pubkey=key, relay=relay)
             return await self.finish_preparation(payment)
 
+        if direct_inbox:
+            raise NpubError(N_('Enter a valid wallet npub.'))
         address = payment['address']
         if len(address) > 254 or not re.fullmatch(r'[a-z0-9_.+-]+@[a-z0-9.-]+', address):
             raise PaymentInputError('Enter a Lightning address such as name@example.com. Website addresses are not supported here.')
@@ -347,6 +355,24 @@ class SendService:
             return None
         return next((r for r in destination.relays if r in self.wallets.allowed_relays), None)
 
+    async def inbox_destination(self, lookup, key, asset):
+        if asset and clear_availability(asset['mint']) == 'instance':
+            raise ClearRouteError('This Clear balance is available only within this OakGate instance and cannot be sent outside it. No value was sent.')
+        capability = 'clear_sending_available' if asset else 'direct_sending_available'
+        if not getattr(self.wallets.backend, capability, False):
+            raise NpubError(N_('This npub cannot receive this payment on this OakGate server. No payment was sent.'))
+        try:
+            url = lookup_url(lookup)
+        except ValueError:
+            raise RelayPrompt(N_('Enter a public relay hostname or secure wss:// URL.')) from None
+        try:
+            destination = await signed_inbox(url, key, self.wallets.allowed_relays)
+        except Exception:
+            raise RelayPrompt(N_('Could not read this relay. Try another relay.')) from None
+        if not destination:
+            raise RelayPrompt(N_('No signed inbox with an approved delivery relay was found. Try another relay.'))
+        return destination
+
     async def relay_destination(self, relay, key, asset):
         try:
             url = lookup_url(relay)
@@ -537,7 +563,7 @@ class SendService:
             if payment['state'] != 'prepared':
                 return payment
             if (payment['route'] in {'ecash', 'clear'}
-                    and payment.get('discovery_source') not in {'safebox-v1', 'local-wallet', 'local-npub', 'relay-npub'}):
+                    and payment.get('discovery_source') not in {'safebox-v1', 'local-wallet', 'local-npub', 'relay-npub', 'signed-inbox'}):
                 raise PaymentInputError('This payment used retired wallet discovery. Start a new payment.')
             if payment['route'] == 'ecash' and not payment.get('fee_quote'):
                 raise PaymentInputError('Start a new payment to review sender-paid mint fees.')
@@ -557,6 +583,16 @@ class SendService:
                 # Clear credits must still target the same local wallet and relay.
                 recipient_owner, key, relay = self.local_npub(payment['address'], payment['route'])
                 if key != payment['pubkey'] or relay != payment['relay']:
+                    raise NpubError(N_('The recipient changed. Review the payment again.'))
+            elif payment.get('discovery_source') == 'signed-inbox':
+                # Recheck the exact signed announcement. A new or revoked list
+                # requires a fresh review, even if one of its relays is unchanged.
+                recipient_owner, key, _ = self.local_npub(payment['address'], payment['route'])
+                if recipient_owner or key != payment['pubkey']:
+                    raise NpubError(N_('The recipient changed. Review the payment again.'))
+                asset = payment if payment['route'] == 'clear' else None
+                current = await self.inbox_destination(payment['inbox_lookup'], key, asset)
+                if current != (payment['relay'], payment['inbox_event']):
                     raise NpubError(N_('The recipient changed. Review the payment again.'))
             elif payment.get('discovery_source') == 'relay-npub':
                 # Recheck the exact reviewed address. No relay search or retargeting.
@@ -610,6 +646,8 @@ class SendService:
 def render(request, session, payment=None, message=None, status=200, assets=None, selected_asset="", values=None):
     # Pass only display fields, never invoices or encrypted journal contents.
     display = {k: payment[k] for k in ('id', 'address', 'wallet_address', 'amount', 'route', 'state', 'mint', 'unit', 'display_name', 'display_unit', 'proof_amount', 'receiver_input_fee') if k in payment} if payment else None
+    if display is not None and payment.get('discovery_source') == 'signed-inbox':
+        display['inbox_relay'] = payment['relay']
     if display is not None and payment.get('fee_quote'):
         display['fee_quote'] = {key: payment['fee_quote'][key] for key in
                                ('recipient_amount', 'total_fee', 'total_amount')}
@@ -690,7 +728,8 @@ async def prepare(request: Request):
                 address, expected = destination['address'], destination['pubkey']
             payment = await service.prepare(owner, address, str(form.get('amount', '')), str(form.get('comment', '')), asset=str(form.get('asset', '')), expected_pubkey=expected,
                                             payment_method=str(form.get('payment_method', 'auto')),
-                                            npub_relay=str(form.get('npub_relay', '')) if not form.get('card_payload') else '')
+                                            npub_relay=str(form.get('npub_relay', '')) if not form.get('card_payload') else '',
+                                            direct_inbox=not form.get('card_payload') and form.get('direct_inbox') == '1')
         return RedirectResponse('/account/send?payment='+payment['id'], 303)
     except Exception as exc:
         # Preparation has not submitted a payment. Keep the authenticated shell
@@ -717,6 +756,11 @@ async def prepare(request: Request):
             values.pop('address')
         if isinstance(exc, RelayPrompt):
             values['npub_relay'] = str(form.get('npub_relay', ''))[:512]
+            values['direct_inbox'] = form.get('direct_inbox') == '1'
+            try:
+                values['relay_example'] = lookup_url(service.wallets.default_relay)
+            except ValueError:
+                values['relay_example'] = 'wss://…'
         return render(request, session, message=message, status=status,
                       assets=assets, selected_asset=asset, values=values)
 

@@ -2445,3 +2445,23 @@ msgstr "Kein Zahlungsweg für diesen npub und dieses Guthaben bestätigt. Versuc
 #: app/send.py
 msgid "Could not verify the recipient again. No payment was sent."
 msgstr "Empfänger konnte nicht erneut bestätigt werden. Keine Zahlung gesendet."
+
+#: app/templates/send.html
+msgid "Use signed inbox directly"
+msgstr "Signierten Posteingang direkt verwenden"
+
+#: app/templates/send.html
+msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
+msgstr "Das Wallet-Verzeichnis wird übersprungen. Lass das Feld leer, um das Standard-Relay abzufragen."
+
+#: app/templates/send.html
+msgid "Signed inbox"
+msgstr "Signierter Posteingang"
+
+#: app/templates/send.html
+msgid "The key holder signed this inbox. Check that their wallet accepts this balance. You may lose funds if it does not."
+msgstr "Der Schlüsselinhaber hat diesen Posteingang signiert. Prüfe, ob die Wallet dieses Guthaben akzeptiert. Andernfalls droht ein Verlust."
+
+#: app/send.py
+msgid "No signed inbox with an approved delivery relay was found. Try another relay."
+msgstr "Kein signierter Posteingang mit zugelassenem Zustell-Relay gefunden. Versuche ein anderes Relay."

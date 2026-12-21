@@ -1,4 +1,4 @@
-"""Read a signed payment-address hint without granting a relay delivery authority."""
+"""Read signed public metadata without granting the lookup relay delivery authority."""
 import asyncio
 import json
 import re
@@ -33,19 +33,45 @@ def _public_session(**kwargs):
                                  trace_configs=[trace], trust_env=False, **kwargs)
 
 
-async def profile_addresses(relay, pubkey):
-    """Only the latest verified kind-0 event can suggest a directory lookup."""
+async def _latest_event(relay, pubkey, kind):
+    """Bound candidates and verify the signature, author and kind independently of the relay."""
     client = RelayClient(lookup_url(relay), timeout=5, max_msg_size=65536, session_factory=_public_session)
     async with asyncio.timeout(5):
-        rows = await client.query_unverified({'authors': [pubkey], 'kinds': [0], 'limit': 1}, limit=4)
+        rows = await client.query_unverified({'authors': [pubkey], 'kinds': [kind], 'limit': 1}, limit=4)
     events = []
     for row in rows:
-        event = Event.load(row)
-        if event.kind == 0 and event.pub_key == pubkey and event.is_valid():
-            events.append(event)
-    if not events:
+        try:
+            event = Event.load(row)
+            if event and event.kind == kind and event.pub_key == pubkey and event.is_valid():
+                events.append(event)
+        except (ValueError, TypeError, KeyError):
+            continue
+    return min(events, key=lambda e: (-int(e.created_at), e.id), default=None)
+
+
+async def signed_inbox(relay, pubkey, allowed_relays):
+    # A newer empty list withdraws the previous inbox. Never substitute the
+    # search relay, a profile hint or the sender's relay for a missing tag.
+    latest = await _latest_event(relay, pubkey, 10050)
+    if latest is None:
+        return None
+    for tag in latest.tags:
+        if len(tag) < 2 or tag[0] != 'relay' or not isinstance(tag[1], str):
+            continue
+        try:
+            target = public_relay(tag[1])
+        except ValueError:
+            continue
+        if target in allowed_relays:
+            return target, latest.id
+    return None
+
+
+async def profile_addresses(relay, pubkey):
+    # Only the latest verified kind-0 event can suggest a directory lookup.
+    latest = await _latest_event(relay, pubkey, 0)
+    if latest is None:
         return []
-    latest = min(events, key=lambda e: (-int(e.created_at), e.id))
     profile = json.loads(latest.content)
     if not isinstance(profile, dict):
         return []
