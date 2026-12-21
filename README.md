@@ -107,7 +107,7 @@ transferable Clear balances. Choose how to look up the recipient.
   `wss://` URL. OakGate uses the signed kind-0 profile’s `nip05` and
   `lud16` as hints. The HTTPS Safebox directory must confirm the key,
   payment capability, unit and an approved delivery relay.
-- **Use signed inbox directly.** Choose this for a standalone Acorn
+- **Send directly to npub.** Choose this for a standalone Acorn
   without a directory address. Leave the field blank to search the
   instance’s default relay or enter a public relay such as
   `spurline.safebox.dev`. Choose **Review payment**. OakGate checks

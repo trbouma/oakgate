@@ -2427,12 +2427,12 @@ msgid "Could not verify the recipient again. No payment was sent."
 msgstr "无法再次验证收款人。未发送付款。"
 
 #: app/templates/send.html
-msgid "Use signed inbox directly"
-msgstr "直接使用已签名的收件箱"
+msgid "Send directly to npub"
+msgstr "直接发送至 npub"
 
 #: app/templates/send.html
-msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
-msgstr "跳过钱包目录。将中继字段留空可搜索默认中继。"
+msgid "OakGate uses the recipient’s signed inbox list to find a delivery relay. Leave the field blank to search the default relay."
+msgstr "OakGate 从收款人签名的收件中继列表中选择用于投递的中继。留空即可在默认中继上查找。"
 
 #: app/templates/send.html
 msgid "Signed inbox"

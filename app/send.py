@@ -756,7 +756,11 @@ async def prepare(request: Request):
         if values['address'].strip().lower().startswith('nsec1'):
             values.pop('address')
         if isinstance(exc, RelayPrompt):
-            values['npub_relay'] = str(form.get('npub_relay', ''))[:512]
+            entered = str(form.get('npub_relay', ''))[:512].strip()
+            try:
+                values['npub_relay'] = lookup_url(entered) if entered else ''
+            except ValueError:
+                values['npub_relay'] = entered
             values['direct_inbox'] = form.get('direct_inbox') == '1'
             try:
                 values['relay_example'] = lookup_url(service.wallets.default_relay)

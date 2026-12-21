@@ -55,7 +55,7 @@ def test_retry_public_relay_and_confirm_verified_wallet(tmp_path, monkeypatch, a
             assert 'value="Test memo"' in first.text and 'value="3"' in first.text
             query.assert_not_awaited()
             missing = await client.post('/account/send', data=dict(data, npub_relay='relay.example'))
-            assert 'Try another relay' in missing.text and 'value="relay.example"' in missing.text
+            assert 'Try another relay' in missing.text and 'value="wss://relay.example"' in missing.text
             service.discover.assert_not_awaited()
             result = await client.post('/account/send', data=dict(data, npub_relay=RELAY))
             assert result.status_code == 303

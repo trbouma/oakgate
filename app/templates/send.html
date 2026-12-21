@@ -53,10 +53,11 @@
 <label for="address">{{ _("Payment address") }}</label><input id="address" name="address" type="text" inputmode="email" spellcheck="false" aria-describedby="address-help" required maxlength="254" autocomplete="off" autocapitalize="none" placeholder="name@example.com" value="{{ values.address | default('') }}">
 <p id="address-help" class="note">{{ _("Enter a payment address or an Acorn wallet npub.") }}</p>
 {% if values.npub_relay is defined %}
+<script src="/static/npub-relay.js?v=1" defer></script>
 <label for="npub-relay">{{ _("Try a relay") }}</label>
 <input id="npub-relay" name="npub_relay" type="text" inputmode="url" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="none" autofocus placeholder="{{ values.relay_example }}" value="{{ values.npub_relay }}" aria-describedby="relay-help">
-<label class="custody-check review-ack"><input name="direct_inbox" type="checkbox" value="1"{% if values.direct_inbox %} checked{% endif %}><span>{{ _("Use signed inbox directly") }}</span></label>
-<p class="note">{{ _("Skip the wallet directory. Leave the relay blank to search the default relay.") }}</p>
+<label class="custody-check review-ack"><input name="direct_inbox" type="checkbox" value="1"{% if values.direct_inbox %} checked{% endif %}><span>{{ _("Send directly to npub") }}</span></label>
+<p class="note">{{ _("OakGate uses the recipient’s signed inbox list to find a delivery relay. Leave the field blank to search the default relay.") }}</p>
 <p class="note" id="relay-help">{{ _("Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent.") }}</p>
 {% endif %}
 <label for="amount">{{ _("Amount (whole units)") }}</label><input id="amount" name="amount" type="number" inputmode="numeric" min="1" step="1" required value="{{ values.amount | default('') }}">

@@ -2447,12 +2447,12 @@ msgid "Could not verify the recipient again. No payment was sent."
 msgstr "Empfänger konnte nicht erneut bestätigt werden. Keine Zahlung gesendet."
 
 #: app/templates/send.html
-msgid "Use signed inbox directly"
-msgstr "Signierten Posteingang direkt verwenden"
+msgid "Send directly to npub"
+msgstr "Direkt an npub senden"
 
 #: app/templates/send.html
-msgid "Skip the wallet directory. Leave the relay blank to search the default relay."
-msgstr "Das Wallet-Verzeichnis wird übersprungen. Lass das Feld leer, um das Standard-Relay abzufragen."
+msgid "OakGate uses the recipient’s signed inbox list to find a delivery relay. Leave the field blank to search the default relay."
+msgstr "OakGate wählt ein Zustellrelais aus der vom Empfänger signierten Liste der Empfangsrelais. Lassen Sie das Feld leer, um auf dem Standardrelais zu suchen."
 
 #: app/templates/send.html
 msgid "Signed inbox"

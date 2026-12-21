@@ -28,7 +28,7 @@ def address(event):
 
 
 @pytest.mark.parametrize('asset', ['', asset_id(MINT, UNIT)])
-@pytest.mark.parametrize('lookup', ['', SEARCH])
+@pytest.mark.parametrize('lookup', ['', SEARCH, 'lookup.example'])
 def test_direct_inbox_review_and_one_shot_send(tmp_path, monkeypatch, asset, lookup):
     async def run():
         client, wallets, backend, owner, service, fetch = await local_setup(tmp_path, recipient=None)
@@ -40,7 +40,8 @@ def test_direct_inbox_review_and_one_shot_send(tmp_path, monkeypatch, asset, loo
             data = dict(csrf='csrf-test', address=address(event), amount='3', asset=asset,
                         comment='', payment_method='auto', card_payload='')
             prompt = await client.post('/account/send', data=data)
-            assert 'Use signed inbox directly' in prompt.text
+            assert 'Send directly to npub' in prompt.text
+            assert '/static/npub-relay.js' in prompt.text
             assert f'placeholder="{HOME}"' in prompt.text
             query.assert_not_awaited()
             data.update(npub_relay=lookup, direct_inbox='1')
@@ -55,7 +56,7 @@ def test_direct_inbox_review_and_one_shot_send(tmp_path, monkeypatch, asset, loo
             assert 'You may lose funds' in review.text
             ident = url.split('=')[1]
             payment = service.get(owner, ident)
-            assert payment['inbox_lookup'] == (lookup or HOME)
+            assert payment['inbox_lookup'] == (SEARCH if lookup else HOME)
             assert payment['inbox_event'] == event.id and payment['relay'] == HOME
             assert payment['pubkey'] == event.pub_key and 'wallet_address' not in payment
             assert payment['route'] == ('clear' if asset else 'ecash')
