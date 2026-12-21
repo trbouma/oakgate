@@ -693,7 +693,8 @@ async def prepare(request: Request):
     session = await current_session(request)
     if not session:
         return RedirectResponse('/auth/login', 303)
-    form = await checked_form(request, session)
+    # The relay prompt adds a lookup relay and the signed-inbox checkbox.
+    form = await checked_form(request, session, max_fields=9)
     service = request.app.state.send
     if not service:
         return error_page(request, 'Payments are not configured.', 503)

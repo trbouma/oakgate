@@ -36,12 +36,18 @@ def test_direct_inbox_review_and_one_shot_send(tmp_path, monkeypatch, asset, loo
         query = AsyncMock(return_value=[event.data()])
         monkeypatch.setattr(RelayClient, 'query_unverified', query)
         async with aclosing(client):
-            data = form(address=address(event), amount='3', asset=asset, comment='Test')
+            # The browser submits even empty hidden fields on the Send form.
+            data = dict(csrf='csrf-test', address=address(event), amount='3', asset=asset,
+                        comment='', payment_method='auto', card_payload='')
             prompt = await client.post('/account/send', data=data)
             assert 'Use signed inbox directly' in prompt.text
             assert f'placeholder="{HOME}"' in prompt.text
             query.assert_not_awaited()
-            result = await client.post('/account/send', data=dict(data, npub_relay=lookup, direct_inbox='1'))
+            data.update(npub_relay=lookup, direct_inbox='1')
+            oversized = await client.post('/account/send', data=dict(data, extra='1'))
+            assert oversized.status_code == 400 and 'Too many fields' in oversized.text
+            query.assert_not_awaited()
+            result = await client.post('/account/send', data=data)
             assert result.status_code == 303
             url = result.headers['location']
             review = await client.get(url)

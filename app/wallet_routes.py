@@ -77,7 +77,7 @@ async def account_page(request, session, message=None, status=200):
         request=request, name='account.html', context=context, status_code=status)
 
 
-async def checked_form(request, session, *, max_bytes=8192, multipart=False):
+async def checked_form(request, session, *, max_bytes=8192, max_fields=8, multipart=False):
     # Bound request size before parsing; never echo or log a submitted phrase.
     body = bytearray()
     async for chunk in request.stream():
@@ -88,7 +88,7 @@ async def checked_form(request, session, *, max_bytes=8192, multipart=False):
     if request.headers.get('content-type', '').split(';')[0] not in (
             {'application/x-www-form-urlencoded', 'multipart/form-data'} if multipart else {'application/x-www-form-urlencoded'}):
         raise HTTPException(415, 'Use the account page form')
-    form = await request.form(max_fields=8, max_files=1 if multipart else 0)
+    form = await request.form(max_fields=max_fields, max_files=1 if multipart else 0)
     csrf = form.get('csrf', '')
     origin = request.headers.get('origin')
     if (not isinstance(csrf, str) or not secrets.compare_digest(csrf, session['csrf'])
