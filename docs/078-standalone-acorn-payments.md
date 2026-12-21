@@ -79,3 +79,6 @@ recipient’s ledger.
 
 This exercise covered one live relay and one Clear issuer. It did not test
 two-way discovery by npub, arbitrary Nostr clients or Lightning routing.
+
+[Proposal 079](079-npub-inbox-discovery.md) explores how a sender could
+find the inbox when the two wallets start on different relays.

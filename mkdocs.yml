@@ -98,6 +98,7 @@ nav:
       - Collection Cards and Receive-Only Allocations (076): 076-collection-cards.md
       - Bluetooth Low Energy for wallet and POS payments (077): 077-bluetooth-payments.md
       - Standalone Acorn payment milestone (078): 078-standalone-acorn-payments.md
+      - Finding a payment inbox from an npub (079, proposal): 079-npub-inbox-discovery.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md
