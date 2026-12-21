@@ -13,6 +13,7 @@
 <code class="breakable">{{ payment.address }}</code>
 </details>
 {% else %}<p class="breakable">{{ payment.address }}</p>{% endif %}
+{% if payment.wallet_address %}<p class="breakable">{{ _("Payment address") }} · {{ payment.wallet_address }}</p>{% endif %}
 <p>{% if payment.route in ['clear', 'clear-request'] %}{{ _('Clear payment') }}{% else %}{{ _('Direct ecash') if payment.route == 'ecash' else _('Lightning') }}{% endif %}</p>
 {% if payment.route in ['clear', 'clear-request'] %}<details><summary>{{ _('Asset details') }}</summary><p class="breakable">{{ payment.mint }}</p><p class="breakable">{{ payment.unit }}</p></details>{% endif %}
 {% if payment.route == 'ecash' and payment.fee_quote %}
@@ -43,7 +44,13 @@
 <button type="button" id="send-card-cancel" hidden>Use payment address instead</button>
 <p id="send-card-status" role="status" aria-live="polite"></p>
 <input type="hidden" name="card_payload" id="send-card-payload" value="">
-<label for="address">{{ _("Payment address") }}</label><input id="address" name="address" type="email" required maxlength="254" autocomplete="off" autocapitalize="none" placeholder="name@example.com" value="{{ values.address | default('') }}">
+<label for="address">{{ _("Payment address") }}</label><input id="address" name="address" type="text" inputmode="email" spellcheck="false" aria-describedby="address-help" required maxlength="254" autocomplete="off" autocapitalize="none" placeholder="name@example.com" value="{{ values.address | default('') }}">
+<p id="address-help" class="note">{{ _("Enter a payment address or an Acorn wallet npub.") }}</p>
+{% if values.npub_relay is defined %}
+<label for="npub-relay">{{ _("Try a relay") }}</label>
+<input id="npub-relay" name="npub_relay" type="text" inputmode="url" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="none" autofocus placeholder="relay.getsafebox.app" value="{{ values.npub_relay }}" aria-describedby="relay-help">
+<p class="note" id="relay-help">{{ _("Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent.") }}</p>
+{% endif %}
 <label for="amount">{{ _("Amount (whole units)") }}</label><input id="amount" name="amount" type="number" inputmode="numeric" min="1" step="1" required value="{{ values.amount | default('') }}">
 <label for="comment">{{ _("Comment (optional)") }}</label><input id="comment" name="comment" maxlength="255" value="{{ values.comment | default('') }}">
 <button class="primary-action" type="submit">{{ _("Review payment") }}</button>

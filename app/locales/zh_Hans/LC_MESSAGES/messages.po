@@ -2373,3 +2373,55 @@ msgstr "批准卡片配对"
 msgid "available balance"
 msgid_plural "available balances"
 msgstr[0] "项可用余额"
+
+#: app/templates/send.html
+msgid "Enter a payment address or an Acorn wallet npub."
+msgstr "请输入付款地址或 Acorn 钱包的 npub 公钥。"
+
+#: app/send.py
+msgid "Use Automatic to pay a wallet npub."
+msgstr "请选择“自动”以使用钱包的 npub 公钥付款。"
+
+#: app/send.py
+msgid "Enter a valid wallet npub."
+msgstr "请输入有效的钱包 npub 公钥。"
+
+#: app/send.py
+msgid "This npub cannot receive this payment on this OakGate server. No payment was sent."
+msgstr "此 npub 公钥无法在本 OakGate 服务器上接收这笔付款。未发送任何款项。"
+
+#: app/send.py
+msgid "The recipient changed. Review the payment again."
+msgstr "收款人已更改。请重新核对付款信息。"
+
+#: app/send.py
+msgid "This npub cannot receive a local payment here. Try a relay to find its wallet address."
+msgstr "此 npub 无法在此接收本地付款。请尝试通过中继查找钱包地址。"
+
+#: app/templates/send.html
+msgid "Try a relay"
+msgstr "尝试中继"
+
+#: app/templates/send.html
+msgid "Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent."
+msgstr "查看付款时将在中继上查找此 npub。中继会看到公钥。不会发送资金。"
+
+#: app/send.py
+msgid "Enter a public relay hostname or secure wss:// URL."
+msgstr "请输入公共中继主机名或安全的 wss:// 网址。"
+
+#: app/send.py
+msgid "Could not read this relay. Try another relay."
+msgstr "无法读取此中继。请尝试其他中继。"
+
+#: app/send.py
+msgid "No signed wallet address found. Try another relay."
+msgstr "未找到已签名的钱包地址。请尝试其他中继。"
+
+#: app/send.py
+msgid "Could not verify a payment route for this npub and balance. Try another relay."
+msgstr "无法验证此 npub 和余额的付款路径。请尝试其他中继。"
+
+#: app/send.py
+msgid "Could not verify the recipient again. No payment was sent."
+msgstr "无法再次验证收款人。未发送付款。"

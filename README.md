@@ -89,6 +89,36 @@ docker compose logs --tail=100 app
 
 This refuses tracked working-tree changes, pulls fast-forward updates, and rebuilds/recreates only `app` using `--no-deps`. Keycloak and Redis stay running, so the session service must already be started. For first startup or changes to other services, use `./start-oakgate.sh` or `./refresh-containers.sh`. The script waits up to 120 seconds for the app’s Docker health check, exits nonzero on failure, and prints app status, health-check output and the last 100 app log lines. Use `./refresh-app.sh --timeout 300` for a longer startup window. The timeout starts after build/recreation; it does not limit image build time. A healthy result confirms app liveness, not a full login or payment test. To serve `oakgate.safebox.dev` over HTTPS, configure its Nginx server block to proxy to Beelink's app port. See the [deployment settings](docs/003-fastapi-app.md#deployment-settings). Set `client_max_body_size 110M;` on both the OakGate and Grove Nginx hosts to avoid HTTP 413 during record uploads; see [upload limits](docs/011-record-workflows.md#nginx-upload-limits). Authentication redirects use the configured public origin rather than forwarded headers. Follow the [sign-in setup guide](docs/005-keycloak-sign-in.md) to register exact callback URLs and set the client secret.
 
+## Pay an Acorn wallet by npub
+
+On **Send payment**, choose Cash or a Clear balance, leave **Automatic**
+selected and paste the recipient’s **Acorn public identity** from their
+Balances page into **Payment address**. Check the full npub and amount
+before confirming. Never enter a private key.
+
+OakGate checks its local wallet index first. Active personal Acorns can
+receive without a handle. Inactive and bearer wallets cannot use this
+path. Social profile preferences never grant payment authority.
+
+If the key is unknown, **Try a relay** appears for Cash and externally
+transferable Clear balances. Enter a public hostname such as
+`relay.getsafebox.app` or a secure `wss://` URL and choose **Review payment**.
+The relay sees the public key you search for. No wallet secrets, amount
+or comment are included in that query. If lookup fails, change the relay
+and retry. No payment is submitted during lookup.
+
+OakGate reads the signed kind-0 profile for the exact key. It uses
+`nip05` and `lud16` only as address hints. The destination’s HTTPS
+Safebox directory must confirm the same wallet key, the selected
+payment capability and unit, and a delivery relay in
+`OAKGATE_ALLOWED_RELAYS`. Entering a search relay never adds it to that
+list. An inbox relay announcement alone is insufficient. If verification
+fails, ask the recipient for their Safebox payment address.
+
+Check the npub and resolved address on the review screen. OakGate
+rechecks the directory before sending and refuses changed destinations.
+An npub never falls back to Lightning.
+
 ## Diagnosing uncertain outgoing payments
 
 For an ordinary Lightning address, choose **Cash (sats)** and **Lightning only

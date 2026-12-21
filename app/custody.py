@@ -199,6 +199,20 @@ class CustodyStore:
         except INTEGRITY_ERRORS:
             raise HandleTaken from None
 
+    def personal_wallet_owner(self, npub):
+        """Exact Acorn wallet lookup. Social keys and bearer allocations are not payment aliases."""
+        wallet_id = hashlib.sha256(npub.encode()).hexdigest()
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT owner,status FROM wallets WHERE wallet_id=?", (wallet_id,)).fetchone()
+            if not row:
+                return None
+            # Never let an ineligible local wallet fall through to relay lookup.
+            if row['status'] != 'active' or not re.fullmatch('[0-9a-f]{64}', row['owner']):
+                raise ValueError('Unavailable local wallet')
+            if self.database.has_bindings:
+                return binding_owner(db, row['owner'])
+            return row['owner']
+
     def address_owner(self, handle):
         # Once advertised for payments, a handle cannot be reassigned to someone
         # else. Renaming/removing it disables discovery but preserves reservation.

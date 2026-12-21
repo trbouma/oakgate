@@ -2390,3 +2390,55 @@ msgid "available balance"
 msgid_plural "available balances"
 msgstr[0] "saldo disponible"
 msgstr[1] "saldos disponibles"
+
+#: app/templates/send.html
+msgid "Enter a payment address or an Acorn wallet npub."
+msgstr "Introduce una dirección de pago o la clave npub de una cartera Acorn."
+
+#: app/send.py
+msgid "Use Automatic to pay a wallet npub."
+msgstr "Elige Automático para pagar con la clave npub del destinatario."
+
+#: app/send.py
+msgid "Enter a valid wallet npub."
+msgstr "Introduce una clave npub de cartera válida."
+
+#: app/send.py
+msgid "This npub cannot receive this payment on this OakGate server. No payment was sent."
+msgstr "Esta clave npub no puede recibir este pago en este servidor OakGate. No se ha enviado ningún pago."
+
+#: app/send.py
+msgid "The recipient changed. Review the payment again."
+msgstr "El destinatario ha cambiado. Revisa el pago de nuevo."
+
+#: app/send.py
+msgid "This npub cannot receive a local payment here. Try a relay to find its wallet address."
+msgstr "Este npub no puede recibir pagos locales aquí. Prueba un relé para buscar la dirección de la cartera."
+
+#: app/templates/send.html
+msgid "Try a relay"
+msgstr "Probar un relé"
+
+#: app/templates/send.html
+msgid "Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent."
+msgstr "Al revisar el pago, el relé verá la clave pública que buscas. No se enviarán fondos."
+
+#: app/send.py
+msgid "Enter a public relay hostname or secure wss:// URL."
+msgstr "Introduce un nombre de host de relé público o una URL segura wss://."
+
+#: app/send.py
+msgid "Could not read this relay. Try another relay."
+msgstr "No se pudo consultar el relé. Prueba otro."
+
+#: app/send.py
+msgid "No signed wallet address found. Try another relay."
+msgstr "No se encontró ninguna dirección de cartera firmada. Prueba otro relé."
+
+#: app/send.py
+msgid "Could not verify a payment route for this npub and balance. Try another relay."
+msgstr "No se pudo verificar una ruta de pago para este npub y saldo. Prueba otro relé."
+
+#: app/send.py
+msgid "Could not verify the recipient again. No payment was sent."
+msgstr "No se pudo volver a verificar al destinatario. No se envió ningún pago."

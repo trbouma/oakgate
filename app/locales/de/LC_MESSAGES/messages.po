@@ -2393,3 +2393,55 @@ msgid "available balance"
 msgid_plural "available balances"
 msgstr[0] "verfügbares Guthaben"
 msgstr[1] "verfügbare Guthaben"
+
+#: app/templates/send.html
+msgid "Enter a payment address or an Acorn wallet npub."
+msgstr "Gib eine Zahlungsadresse oder den npub einer Acorn-Wallet ein."
+
+#: app/send.py
+msgid "Use Automatic to pay a wallet npub."
+msgstr "Wähle Automatisch für Zahlungen an einen Wallet-npub."
+
+#: app/send.py
+msgid "Enter a valid wallet npub."
+msgstr "Gib einen gültigen Wallet-npub ein."
+
+#: app/send.py
+msgid "This npub cannot receive this payment on this OakGate server. No payment was sent."
+msgstr "Dieser npub kann diese Zahlung auf diesem OakGate-Server nicht empfangen. Es wurde keine Zahlung gesendet."
+
+#: app/send.py
+msgid "The recipient changed. Review the payment again."
+msgstr "Der Empfänger hat sich geändert. Prüfe die Zahlung erneut."
+
+#: app/send.py
+msgid "This npub cannot receive a local payment here. Try a relay to find its wallet address."
+msgstr "Dieser npub kann hier keine lokale Zahlung empfangen. Suche die Wallet-Adresse über ein Relay."
+
+#: app/templates/send.html
+msgid "Try a relay"
+msgstr "Relay ausprobieren"
+
+#: app/templates/send.html
+msgid "Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent."
+msgstr "Bei der Zahlungsprüfung sieht das Relay den gesuchten öffentlichen Schlüssel. Es wird kein Geld gesendet."
+
+#: app/send.py
+msgid "Enter a public relay hostname or secure wss:// URL."
+msgstr "Gib einen öffentlichen Relay-Hostnamen oder eine sichere wss://-URL ein."
+
+#: app/send.py
+msgid "Could not read this relay. Try another relay."
+msgstr "Relay nicht erreichbar. Versuche ein anderes Relay."
+
+#: app/send.py
+msgid "No signed wallet address found. Try another relay."
+msgstr "Keine signierte Wallet-Adresse gefunden. Versuche ein anderes Relay."
+
+#: app/send.py
+msgid "Could not verify a payment route for this npub and balance. Try another relay."
+msgstr "Kein Zahlungsweg für diesen npub und dieses Guthaben bestätigt. Versuche ein anderes Relay."
+
+#: app/send.py
+msgid "Could not verify the recipient again. No payment was sent."
+msgstr "Empfänger konnte nicht erneut bestätigt werden. Keine Zahlung gesendet."
