@@ -2171,12 +2171,12 @@ msgstr ""
 
 #: app/templates/scan_lightning_address.html:31
 msgid ""
-"Point the camera at an Acorn record-sharing or presentation code, Clear token, NUT-18 Clear "
+"Point the camera at an Acorn record-sharing or presentation code, Cash or Clear token, NUT-18 Clear "
 "payment request, Lightning address or invoice, or GS1 Digital Link, OpenETR evidence link, or "
 "HTTPS website address. Scanning only acquires the request; OakGate determines the capability from"
 " the code before showing the next action."
 msgstr ""
-"Pointez la caméra vers un code de partage ou de présentation de document Acorn, un jeton Clear, "
+"Pointez la caméra vers un code de partage ou de présentation de document Acorn, un jeton en sats ou en crédits Clear, "
 "une demande de paiement Clear NUT-18, une adresse ou une facture Lightning, un GS1 Digital Link, "
 "un lien de preuve OpenETR ou une adresse web HTTPS. Le scan ne fait qu’acquérir la demande ; "
 "OakGate détermine la fonction du code avant de proposer l’action suivante."
@@ -3223,3 +3223,36 @@ msgstr "Jeton copié."
 
 msgid "Token issued. The saved copy was removed."
 msgstr "Jeton émis. La copie enregistrée a été supprimée."
+
+msgid "Paste from clipboard"
+msgstr "Coller depuis le presse-papiers"
+
+msgid "Code pasted. Choose Review Code to continue."
+msgstr "Code collé. Vérifiez le code pour continuer."
+
+msgid "Clipboard unavailable or empty. Paste the code into the field manually."
+msgstr "Presse-papiers inaccessible ou vide. Collez le code manuellement dans le champ."
+
+msgid "Invalid or unsupported Cashu token. Check the token and try again."
+msgstr "Jeton Cashu invalide ou non pris en charge. Vérifiez le jeton et réessayez."
+
+msgid "This Cash mint is not configured or known to your wallet. No token was redeemed."
+msgstr "Votre portefeuille ne reconnaît pas cette mint. Aucun jeton n’a été encaissé."
+
+msgid "Token redemption could not be confirmed. Check your balance and transactions before trying again."
+msgstr "L’encaissement du jeton n’a pas pu être confirmé. Vérifiez votre solde et vos transactions avant de réessayer."
+
+msgid "Clear credits"
+msgstr "Crédits Clear"
+
+msgid "credits"
+msgstr "crédits"
+
+msgid "Issuing mint"
+msgstr "Mint émettrice"
+
+msgid "Credit unit"
+msgstr "Unité de crédit"
+
+msgid "This is the face value before fees. Only the mint can confirm whether the token is still spendable."
+msgstr "Il s’agit de la valeur nominale avant frais. Seule la mint peut confirmer si le jeton est encore utilisable."

@@ -17,8 +17,17 @@ epub_preview=preview.epub_preview, mdoc_preview=preview.mdoc_preview, blob_url=p
 </section>
 <p class="note">{{ _('This presentation is view-only; no record has been added to your Acorn.') }}</p>
 <a class="secondary-action" href="/account/scan">{{ _('Close presentation') }}</a>{% endif %}
+{% if purpose == 'token' %}
+<h2>{{ _('Cash') if token.unit == 'sat' else _('Clear credits') }}</h2>
+<p class="cash-balance">{{ '{:,}'.format(token.amount) }} <span>{{ 'sats' if token.unit == 'sat' else _('credits') }}</span></p>
+<dl class="record-review-fields">
+<dt>{{ _('Issuing mint') }}</dt><dd class="breakable"><bdi>{{ token.mint }}</bdi></dd>
+{% if token.unit != 'sat' %}<dt>{{ _('Credit unit') }}</dt><dd class="breakable">{{ token.unit }}</dd>{% endif %}
+</dl>
+<p class="note">{{ _('This is the face value before fees. Only the mint can confirm whether the token is still spendable.') }}</p>
+{% endif %}
 {% if purpose in ['transfer', 'token'] %}
-<p>{{ _('Accept this record into your Acorn?') if purpose == 'transfer' else _('Accept this token into your Acorn? Successful redemption determines mint acceptance.') }}</p>
+{% if purpose == 'transfer' %}<p>{{ _('Accept this record into your Acorn?') }}</p>{% endif %}
 <form method="post" action="/account/scan/accept" data-progress-message="{{ _('Accepting. Please wait and do not submit again.') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ticket" value="{{ ticket }}"><input type="hidden" name="confirmed" value="yes">{% if purpose == 'transfer' %}<label for="import-label">{{ _('Store as') }}</label><input id="import-label" name="label" value="{{ detail.suggested_label or detail.label }}" maxlength="1024" required><p class="note">{{ _('You can change this suggested label. Choose a new label to keep an existing record with the same name.') }}</p>{% endif %}<button class="primary-action" type="submit">{{ _('Accept') }}</button></form>
 {% endif %}
 <p><a href="/account/scan">{{ _('Scan another code') }}</a></p></section>

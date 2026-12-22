@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import bolt11
 from acorn.models import Proof
+from acorn.token_codec import decode_cashu_token
 from acorn.acorn import Acorn
 
 from app.custody import CustodyStore
@@ -270,8 +271,44 @@ class AcornBackend:
         return await self.wallet(material).accept_record_transfer(code, record_name=label,
             allowed_servers=list(self.record_settings.allowed_servers))
 
+    @staticmethod
+    def inspect_scanned_token(code):
+        """Read unverified face value using Acorn's codec, without mint or wallet I/O."""
+        token = decode_cashu_token(code)
+        mints = token.get_mints()
+        proofs = token.get_proofs()
+        if (len(mints) != 1 or any(not group.mint or not group.proofs for group in token.token)
+                or not 1 <= len(proofs) <= 4096
+                or any(p.amount <= 0 or not p.secret or not p.C or not p.id for p in proofs)
+                or len({p.secret for p in proofs}) != len(proofs)):
+            raise ValueError('Invalid token contents')
+        mint = mints[0]
+        # Older cashuA tokens omit the unit. Acorn defaults those to sats.
+        unit = 'sat' if token.unit is None else token.unit
+        if unit != 'sat' and not re.fullmatch(r'cmu-[A-Za-z0-9._-]{1,124}', unit):
+            raise ValueError('Unsupported token unit')
+        if (not mint.isascii() or not mint.isprintable() or ' ' in mint or '\\' in mint
+                or len(mint) > 2048):
+            raise ValueError('Invalid token mint')
+        parsed = urlsplit(mint)
+        if (not parsed.hostname or parsed.scheme not in ('https', 'http') or parsed.username is not None
+                or parsed.password is not None or parsed.query or parsed.fragment):
+            raise ValueError('Invalid token mint')
+        if unit == 'sat':
+            secure_url(mint, 'https')
+        return {'mint': mint, 'amount': token.get_amount(), 'unit': unit}
+
     async def accept_scanned_token(self, material, code):
+        info = self.inspect_scanned_token(code)
         wallet = self.wallet(material)
+        if info['unit'] == 'sat':
+            await wallet.load_data(force_profile_creation=False)
+            # An arbitrary issuer must not be able to inflate the Cash balance.
+            trusted = {self.mint, *(url.rstrip('/') for url in wallet.known_mints.values() if url)}
+            if info['mint'].rstrip('/') not in trusted:
+                raise WalletInputError('Unknown Cash mint')
+            _, amount = await wallet.accept_token(code)
+            return {'accepted': 0 < amount <= info['amount'], 'amount': amount}
         receipt = await wallet.stage_pasted_clear_token(code)
         return await wallet.accept_pending_clear_receipt(receipt['event_id'])
 

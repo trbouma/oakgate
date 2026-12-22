@@ -25,6 +25,9 @@ if (
 ) {
   let accepted = false;
   let cameraRunning = false;
+  let paused = false;
+  const pasteButton = document.querySelector("[data-scanner-paste]");
+  const pasteStatus = document.querySelector("[data-paste-status]");
   let detector = null;
   let detecting = false;
   const cameraAvailable =
@@ -33,7 +36,7 @@ if (
     typeof navigator.mediaDevices.getUserMedia === "function";
 
   const acceptResult = (result) => {
-      if (accepted) return;
+      if (accepted || paused) return;
       accepted = true;
       // Do not trim the payload: ASCII GS (0x1D) defines GS1 field boundaries.
       const scannedValue = String(result.data || "");
@@ -92,6 +95,7 @@ if (
   );
 
   resultInput.addEventListener("input", () => {
+    if (pasteStatus) pasteStatus.hidden = true;
     if (symbologyInput) symbologyInput.value = "";
     if (payloadInput) payloadInput.value = "";
   });
@@ -121,6 +125,7 @@ if (
   }, 400);
 
   const stop = () => {
+    paused = true;
     cameraRunning = false;
     scanner.stop();
     startButton.hidden = false;
@@ -139,10 +144,15 @@ if (
       return;
     }
     accepted = false;
+    paused = false;
     startButton.disabled = true;
     status.textContent = t("Requesting camera access\u2026");
     try {
       await scanner.start();
+      if (paused) {
+        scanner.stop();
+        return;
+      }
       cameraRunning = true;
       startButton.hidden = true;
       startButton.disabled = false;
@@ -155,6 +165,32 @@ if (
         t("Camera access was unavailable. Check browser permission or enter the address manually.");
     }
   };
+
+  if (pasteButton && pasteStatus) {
+    pasteButton.hidden = false;
+    pasteButton.addEventListener("click", async () => {
+      if (accepted || pasteButton.disabled) return;
+      stop();
+      startButton.hidden = !cameraAvailable;
+      pasteButton.disabled = true;
+      startButton.disabled = true;
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) throw new Error("Empty clipboard");
+        resultInput.value = text;
+        // Clear any prior camera payload and barcode format.
+        resultInput.dispatchEvent(new Event("input", { bubbles: true }));
+        pasteStatus.textContent = pasteButton.dataset.ready;
+      } catch (_) {
+        pasteStatus.textContent = pasteButton.dataset.failed;
+        resultInput.focus();
+      } finally {
+        pasteStatus.hidden = false;
+        pasteButton.disabled = false;
+        startButton.disabled = false;
+      }
+    });
+  }
 
   startButton.addEventListener("click", start);
   stopButton.addEventListener("click", stop);

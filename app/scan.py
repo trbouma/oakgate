@@ -15,6 +15,8 @@ from app.custody import Busy
 from app.auth import current_session
 from app.record_routes import account
 from app.wallet_routes import checked_form
+from app.wallets import WalletInputError
+from app.localization import N_
 from app.request_store import RequestStore
 from app.record_settings import RecordSettings
 from app.record_labels import suggested_record_label, MAX_RECORD_LABEL_LENGTH
@@ -73,6 +75,15 @@ async def scan(request: Request):
     try:
         raw = payload(form)
         code = raw.strip()
+        if code.startswith(('cashuA', 'cashuB', 'cashu:')):
+            # Never echo bearer material in the generic interpretation/error form.
+            try:
+                token = service.backend.inspect_scanned_token(code)
+                ident = RequestStore(service.store).save(owner, {'purpose': 'token', 'code': code})
+                return render(request, session, 'scan_result.html', purpose='token', ticket=ident, token=token)
+            except Exception:
+                return render(request, session, 'scan_result.html', status=400,
+                              message=N_('Invalid or unsupported Cashu token. Check the token and try again.'))
         from app.nfc_cards import pairing_destination
         card_destination = pairing_destination(code, request.app.state.settings.origin)
         if card_destination:
@@ -110,14 +121,11 @@ async def scan(request: Request):
             assets = await request.app.state.send.clear_assets(owner)
             return payment_form(request, session, assets=assets, values={'address': address})
         purpose = ('presentation' if code.startswith('acorn:record-presentation:') else
-                   'transfer' if code.startswith('acorn:record-transfer:') else
-                   'token' if code.startswith(('cashuA', 'cashuB', 'cashu:')) else None)
+                   'transfer' if code.startswith('acorn:record-transfer:') else None)
         if purpose:
             # Validate/decrypt only through Acorn, and only against configured storage.
-            detail = None
-            if purpose != 'token':
-                async with asyncio.timeout(35):
-                    detail = await service.backend.inspect_scanned_record(material, code, purpose == 'presentation')
+            async with asyncio.timeout(35):
+                detail = await service.backend.inspect_scanned_record(material, code, purpose == 'presentation')
             if detail and purpose == 'transfer':
                 detail['suggested_label'] = suggested_record_label(detail)
             ident = RequestStore(service.store).save(owner, {'purpose': purpose, 'code': code, 'label': detail.get('suggested_label') if detail else None,
@@ -150,7 +158,10 @@ async def accept(request: Request):
     form = await checked_form(request, session, max_bytes=16384)
     store = RequestStore(service.store)
     ident = str(form.get('ticket', ''))
-    item = store.get(owner, ident)
+    try:
+        item = store.get(owner, ident)
+    except ValueError:
+        raise HTTPException(404, 'Request not found') from None
     if item['purpose'] not in {'transfer', 'token'} or form.get('confirmed') != 'yes':
         raise HTTPException(400, 'Confirm the import first')
     label = str(form.get('label') or item.get('label') or '').strip()
@@ -176,12 +187,19 @@ async def accept(request: Request):
             if item['purpose'] == 'transfer':
                 await service.backend.accept_scanned_record(material, item['code'], label=label)
             else:
-                result = await service.backend.accept_scanned_token(material, item['code'])
+                try:
+                    result = await service.backend.accept_scanned_token(material, item['code'])
+                except WalletInputError:
+                    return render(request, session, 'scan_result.html', status=400,
+                                  message=N_('This Cash mint is not configured or known to your wallet. No token was redeemed.'))
                 if not result.get('accepted'):
                     raise ValueError('Acceptance unconfirmed')
         store.complete(owner, ident)
         return RedirectResponse('/account/records' if item['purpose'] == 'transfer' else '/account', 303)
     except Exception:
+        if item['purpose'] == 'token':
+            return render(request, session, 'scan_result.html', status=503,
+                          message=N_('Token redemption could not be confirmed. Check your balance and transactions before trying again.'))
         return render(request, session, 'scan_result.html', message='The import could not be confirmed. Check records or transactions before trying again; a pending Clear receipt can still be recovered.', status=503)
     finally:
         service.store.release(owner, lease)
