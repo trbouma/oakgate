@@ -11,13 +11,15 @@ from test_send import prepared
 from test_wallets import form, login
 
 
-@pytest.mark.parametrize('clear', [False, True])
+@pytest.mark.parametrize('clear', [False, True, 'brazil'])
 def test_issue_review_copy_and_forget(tmp_path, clear):
     async def run():
         client, sessions, wallets, backend, owner, service, _ = await prepared(tmp_path)
         async with aclosing(client):
             client._transport.app.state.send = service
             mint, unit = 'https://clear.example', 'cmu-0123456789abcdef'
+            if clear == 'brazil':
+                mint, unit = 'https://brazil-mint.safebox.dev', 'cmu-008057f10479383f'
             asset = asset_id(mint, unit) if clear else ''
             wallets.clear_balances = AsyncMock(return_value=[dict(
                 mint=mint, unit=unit, amount=150, display_name='Inference', display_unit='credits')])
@@ -56,6 +58,8 @@ def test_issue_review_copy_and_forget(tmp_path, clear):
                 page = await client.get(url)
                 assert 'no-store' in page.headers['cache-control']
                 assert f'data-receive-copy="{token}"' in page.text
+                assert ('nearby-refill.js' in page.text) == (clear == 'brazil')
+                assert ('data-credits="100"' in page.text) == (clear == 'brazil')
                 assert 'receive-copy.js' in page.text and token + '</textarea>' in page.text
             if clear:
                 assert 'QR unavailable' in page.text

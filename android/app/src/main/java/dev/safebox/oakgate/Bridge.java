@@ -13,6 +13,7 @@ final class Bridge {
     private Consumer<String> port;
     private String pending;
     private GiftRequest gift;
+    private Refill refill;
     private long deadline;
     private boolean claimed, record;
     private long suspendedUntil;
@@ -20,6 +21,7 @@ final class Bridge {
     private void clearRequest() {
         if (gift != null) gift.cancel();
         gift = null;
+        refill = null;
         pending = null;
     }
 
@@ -52,7 +54,23 @@ final class Bridge {
     }
 
     void receive(String message, long now) {
-        if (port == null || message == null || message.length() > 192) return;
+        if (port == null || message == null) return;
+        if (message.equals("refill_probe")) {
+            port.accept("oakgate-refill-v1");
+            return;
+        }
+        if (message.startsWith("refill:")) {
+            if (pending != null && now < deadline) return;
+            Refill next = Refill.parse(message);
+            if (next == null) return;
+            clearRequest();
+            refill = next;
+            pending = next.id;
+            deadline = now + TIMEOUT;
+            claimed = false;
+            return;
+        }
+        if (message.length() > 192) return;
         if (message.equals("wallet_probe")) {
             port.accept("oakgate-wallet-v3");
             return;
@@ -81,12 +99,18 @@ final class Bridge {
         }
     }
 
+    Refill claimRefill(String id, long now) {
+        if (refill == null || !take(id, now)) return null;
+        deadline = now + 150_000;
+        return refill;
+    }
+
     GiftRequest claimGift(String id, long now) {
         return gift != null && take(id, now) ? gift : null;
     }
 
     boolean claim(String id, long now) {
-        return gift == null && take(id, now);
+        return refill == null && gift == null && take(id, now);
     }
 
     private boolean take(String id, long now) {
