@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
 <p><a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a></p>
-<h1>{{ _("Send payment") }}</h1>
+{% set issuing = payment.route in ['cash-token', 'clear-token'] if payment else values.payment_method == 'token' %}
+<h1>{{ _("Issue token") if issuing else _("Send payment") }}</h1>
+{% if not payment %}
+<p><a class="secondary-action" href="/account/send?asset={{ selected_asset | urlencode }}{% if not issuing %}&amp;issue=1{% endif %}">{{ _("Send payment") if issuing else _("Issue token") }}</a></p>
+{% endif %}
 <section class="wallet-panel preferences-panel send-panel">
 {% if message %}<p role="status">{{ _(message) }}</p>{% endif %}
-{% if payment %}
+{% if payment and issuing %}
+{% include 'issued_token.html' %}
+{% elif payment %}
 <h2>{{ payment.display_name if payment.route in ['clear', 'clear-request'] else _('Cash') }}</h2>
 <p class="cash-balance">{% if payment.route not in ['clear', 'clear-request'] %}₿ {% endif %}{{ '{:,}'.format(payment.amount) }} <span>{{ payment.display_unit if payment.route in ['clear', 'clear-request'] else 'sats' }}</span></p>
 {% if payment.route == 'clear-request' %}
@@ -43,6 +49,10 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label for="asset">{{ _('Balance to send') }}</label>
 <select id="asset" name="asset"><option value="">{{ _('Cash (sats)') }}</option>{% for asset in assets %}<option value="{{ asset.id }}"{% if selected_asset == asset.id %} selected{% endif %}>{{ asset.display_name }} — {{ '{:,}'.format(asset.amount) }} {{ asset.display_unit }} · {{ asset.mint }}</option>{% endfor %}</select>
+{% if issuing %}
+<input type="hidden" name="payment_method" value="token">
+<p class="note">{{ _("Choose the face value of a Cashu token to share by QR code or clipboard.") }}</p>
+{% else %}
 <label for="payment-method">{{ _('Payment method') }}</label>
 <select id="payment-method" name="payment_method"><option value="auto">{{ _('Automatic') }}</option><option value="lightning"{% if values.payment_method | default('auto') == 'lightning' %} selected{% endif %}>{{ _('Lightning only (Cash)') }}</option></select>
 <button type="button" id="send-card-android" hidden>Read card with Android</button>
@@ -60,12 +70,19 @@
 <p class="note">{{ _("OakGate uses the recipient’s signed inbox list to find a delivery relay. Leave the field blank to search the default relay.") }}</p>
 <p class="note" id="relay-help">{{ _("Review payment will look up this npub on the relay. The relay can see the public key. No funds will be sent.") }}</p>
 {% endif %}
+{% endif %}
 <label for="amount">{{ _("Amount (whole units)") }}</label><input id="amount" name="amount" type="number" inputmode="numeric" min="1" step="1" required value="{{ values.amount | default('') }}">
+{% if issuing %}
+<button class="primary-action" type="submit">{{ _("Review token") }}</button>
+{% else %}
 <label for="comment">{{ _("Comment (optional)") }}</label><input id="comment" name="comment" maxlength="255" value="{{ values.comment | default('') }}">
 <button class="primary-action" type="submit">{{ _("Review payment") }}</button>
+{% endif %}
 </form>{% endif %}
 </section>
-{% if not payment or payment.route not in ['clear', 'clear-request'] %}<a class="back-link" href="/account/transactions">{{ _("Cash transactions") }}</a> · {% endif %}<a class="back-link" href="/account">{{ _("Back to balances") }}</a>
+{% if not payment or payment.route not in ['clear', 'clear-request', 'clear-token'] %}<a class="back-link" href="/account/transactions">{{ _("Cash transactions") }}</a> · {% endif %}<a class="back-link" href="/account">{{ _("Back to balances") }}</a>
+{% if not issuing %}
 <script src="/static/wallet-nfc.js?v=3" defer></script>
 <script src="/static/send-card.js?v=gift-4" defer></script>
+{% endif %}
 {% endblock %}

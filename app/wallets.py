@@ -172,6 +172,43 @@ class AcornBackend:
         await wallet.load_data(force_profile_creation=False)
         return await wallet.quote_ecash_transfer(amount)
 
+    async def quote_token(self, material, amount, asset=None):
+        """Bind the requested bearer face value to an Acorn funding quote."""
+        wallet = self.wallet(material)
+        if asset:
+            quote = await wallet.quote_clear_funding(asset['mint'], asset['unit'], amount, max_fee=0)
+            if quote.token_amount != amount or quote.sender_fee or quote.receiver_fee:
+                raise ValueError('Clear token requires a zero-fee mint')
+            return {'mint': quote.mint, 'unit': quote.unit, 'input_keyset': quote.input_keyset,
+                    'output_keyset': quote.output_keyset, 'token_amount': amount,
+                    'sender_fee': 0, 'receiver_fee': 0, 'total_amount': amount}
+
+        await wallet.load_data(force_profile_creation=False)
+        # Acorn quotes net receipts. Start with the usual one-sat redemption
+        # fee, then adjust to the mint's quote. Never round the token up.
+        net = max(1, amount - 1)
+        seen = set()
+        while net > 0 and net not in seen and len(seen) < 4:
+            seen.add(net)
+            quote = await wallet.quote_ecash_transfer(net)
+            if quote['token_amount'] == amount:
+                return quote
+            net = amount - quote['receiver_fee']
+        raise ValueError('No exact token quote')
+
+    async def issue_token(self, material, payment):
+        wallet = self.wallet(material)
+        quote = payment['token_quote']
+        if payment['route'] == 'clear-token':
+            result = await wallet.export_clear_token(
+                mint=payment['mint'], unit=payment['unit'], amount=payment['amount'],
+                keyset=quote['input_keyset'], memo='Cashu token')
+            return result['token']
+        if payment['route'] != 'cash-token':
+            raise ValueError('Invalid token route')
+        await wallet.load_data(force_profile_creation=False)
+        return await wallet.issue_token(quote['recipient_amount'], comment='Cashu token', fee_quote=quote)
+
     async def inspect_clear_request(self, material, code):
         return await self.wallet(material).inspect_payment_request(code)
 

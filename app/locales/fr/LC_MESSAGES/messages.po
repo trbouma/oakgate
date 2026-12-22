@@ -3163,3 +3163,63 @@ msgstr "Le titulaire de la clé a signé cette boîte de réception. Vérifiez q
 #: app/send.py
 msgid "No signed inbox with an approved delivery relay was found. Try another relay."
 msgstr "Aucune boîte de réception signée avec un relais de livraison autorisé. Essayez un autre relais."
+
+msgid "Anyone with this token can spend it. Save it privately before removing the encrypted copy from OakGate. Removing it does not return the funds."
+msgstr "Toute personne qui possède ce jeton peut le dépenser. Enregistrez-le en lieu sûr avant de supprimer la copie chiffrée conservée par OakGate. La suppression ne restitue pas les fonds."
+
+msgid "Cannot issue this exact amount. Check your balance and mint fees."
+msgstr "Impossible d’émettre ce montant exact. Vérifiez votre solde et les frais de la monnaie."
+
+msgid "Cashu token"
+msgstr "Jeton Cashu"
+
+msgid "Choose the face value of a Cashu token to share by QR code or clipboard."
+msgstr "Choisissez la valeur nominale du jeton Cashu à partager par code QR ou via le presse-papiers."
+
+msgid "Copy token"
+msgstr "Copier le jeton"
+
+msgid "I saved the token. Remove this copy."
+msgstr "J’ai enregistré le jeton. Supprimer cette copie."
+
+msgid "Issue a token without a recipient or comment."
+msgstr "Émettez un jeton sans destinataire ni commentaire."
+
+msgid "Issue token"
+msgstr "Émettre un jeton"
+
+msgid "Issuing token…"
+msgstr "Émission du jeton…"
+
+msgid "Issuing withdraws funds immediately. Anyone with the token can spend it. Share it privately and keep it out of chat prompts."
+msgstr "Les fonds seront retirés immédiatement. Toute personne qui possède ce jeton peut le dépenser. Partagez-le en privé et ne le collez pas dans un message de clavardage."
+
+msgid "Mint fee to issue"
+msgstr "Frais d’émission"
+
+msgid "Open Show token and copy it manually."
+msgstr "Choisissez « Afficher le jeton » et copiez-le manuellement."
+
+msgid "QR unavailable. Copy the token instead."
+msgstr "Code QR indisponible. Copiez le jeton."
+
+msgid "Review token"
+msgstr "Vérifier le jeton"
+
+msgid "Show token"
+msgstr "Afficher le jeton"
+
+msgid "Tap the QR code to copy the token."
+msgstr "Touchez le code QR pour copier le jeton."
+
+msgid "The mint also charges a fee when the token is spent."
+msgstr "Des frais s’appliquent également lorsque le jeton est dépensé."
+
+msgid "This balance can only be used within OakGate."
+msgstr "Ce solde peut uniquement être utilisé dans OakGate."
+
+msgid "Token copied."
+msgstr "Jeton copié."
+
+msgid "Token issued. The saved copy was removed."
+msgstr "Jeton émis. La copie enregistrée a été supprimée."

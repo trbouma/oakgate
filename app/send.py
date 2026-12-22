@@ -28,6 +28,7 @@ from app.clear_balances import payment_assets
 from app.clear_routing import ClearRouteError, clear_availability
 from app.payment_diagnostics import payment_failure_reason
 
+TOKEN_ROUTES = {'cash-token', 'clear-token'}
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ class SendService:
         return payment_assets(await self.wallets.clear_balances(record['material']))
 
     async def prepare(self, owner, address, amount, comment, asset='', expected_pubkey=None, payment_method='auto', *, npub_relay='', direct_inbox=False):
-        if payment_method not in {'auto', 'lightning'}:
+        if payment_method not in {'auto', 'lightning', 'token'}:
             raise PaymentInputError('Choose a valid payment method.')
         if payment_method == 'lightning' and (asset or expected_pubkey is not None):
             raise PaymentInputError('Lightning only requires a payment address and a Cash balance, not a Clear balance or wallet card.')
@@ -109,6 +110,20 @@ class SendService:
         payment = {'id': secrets.token_urlsafe(24), 'owner': owner, 'address': address.lower(),
                    'amount': int(amount), 'comment': comment, 'expires': time.time()+300,
                    'payment_method': payment_method}
+        if payment_method == 'token':
+            if address or expected_pubkey is not None or comment or npub_relay or direct_inbox:
+                raise PaymentInputError(N_('Issue a token without a recipient or comment.'))
+            record = self.wallets.store.get(owner)
+            if not record or record['status'] != 'active':
+                raise PaymentInputError('Connect an Acorn first.')
+            payment.update(route='clear-token' if selected else 'cash-token', unit='sat')
+            if selected:
+                payment.update({k: selected[k] for k in ('mint', 'unit', 'display_name', 'display_unit')})
+            quote = await self.token_quote(record['material'], payment)
+            payment.update(token_quote=quote, mint=quote['mint'],
+                           issuer=self.wallets.backend.public_identity(record['material'])['hex'])
+            return self.save_prepared(payment)
+
         if '@' not in address and address.lower().startswith('npub'):
             if payment_method != 'auto' or expected_pubkey is not None:
                 raise NpubError(N_('Use Automatic to pay a wallet npub.'))
@@ -221,6 +236,31 @@ class SendService:
             payment.update(route='lightning', invoice=invoice,
                            expires=min(payment['expires'], decoded.date + decoded.expiry))
         return await self.finish_preparation(payment)
+
+    async def token_quote(self, material, payment):
+        asset = payment if payment['route'] == 'clear-token' else None
+        if asset and clear_availability(asset['mint']) == 'instance':
+            raise ClearRouteError(N_('This balance can only be used within OakGate.'))
+        backend = self.wallets.backend
+        try:
+            quote = await backend.quote_token(material, payment['amount'], asset)
+            if (quote['token_amount'] != payment['amount']
+                    or quote['total_amount'] != payment['amount'] + quote['sender_fee']
+                    or (asset and (quote['mint'], quote['unit']) != (asset['mint'], asset['unit']))):
+                raise ValueError
+            return quote
+        except Exception:
+            raise PaymentInputError(N_('Cannot issue this exact amount. Check your balance and mint fees.')) from None
+
+    def forget_token(self, owner, payment_id):
+        payment = self.get(owner, payment_id)
+        if payment['route'] not in TOKEN_ROUTES or payment['state'] != 'sent':
+            raise ValueError('Token unavailable')
+        payment.pop('token', None)
+        encrypted = self.wallets.store.cipher.encrypt(json.dumps(payment).encode())
+        with closing(self.wallets.store.connect()) as db, db:
+            db.execute("UPDATE outgoing_payments SET encrypted=? WHERE id=? AND owner=? AND state='sent'",
+                       (encrypted, payment_id, owner))
 
     async def finish_preparation(self, payment):
         if payment.get('route') == 'ecash':
@@ -468,6 +508,8 @@ class SendService:
         """Conservative duplicate guards, independent of regenerated request IDs."""
         keys = set()
         amount = int(payment['amount'])
+        if payment['route'] in TOKEN_ROUTES:
+            return {(payment['route'], payment['mint'], payment['unit'], amount)}
         family = 'clear' if payment['route'] in {'clear','clear-request'} else 'cash'
         asset = (payment.get('mint','').rstrip('/'), payment.get('unit','')) if family == 'clear' else ()
         address = str(payment.get('address','')).strip().lower()
@@ -518,7 +560,7 @@ class SendService:
             cards, available = [], False
             try:
                 from app.transactions import transaction_cards, clear_transaction_cards
-                if payment['route'] in {'clear','clear-request'}:
+                if payment['route'] in {'clear','clear-request','clear-token'}:
                     history = await self.wallets.clear_transactions(record['material'])
                     history = [r for r in history if str(r.get('mint','')).rstrip('/') == payment['mint'].rstrip('/') and r.get('unit') == payment['unit']]
                     cards = clear_transaction_cards(history)
@@ -558,6 +600,8 @@ class SendService:
         self.get(owner, payment_id)  # Authorize before acquiring a wallet lease.
         lease = self.wallets.store.acquire(owner)
         claimed = False
+        encrypted_result = None
+        state = 'unknown'
         try:
             payment = self.get(owner, payment_id)
             if payment['state'] != 'prepared':
@@ -573,6 +617,11 @@ class SendService:
             if not record or record['status'] != 'active':
                 raise ValueError('Connect an Acorn first.')
             self.wallets.relay(record['material']['relay'])
+            if payment['route'] in TOKEN_ROUTES:
+                fresh = await self.token_quote(record['material'], payment)
+                if (fresh != payment['token_quote'] or
+                        self.wallets.backend.public_identity(record['material'])['hex'] != payment['issuer']):
+                    raise PaymentInputError('Mint fees or wallet funding changed. Start a new payment to review the total.')
             if payment['route'] == 'ecash':
                 fresh_quote = await self.wallets.backend.quote_ecash_transfer(record['material'], payment['amount'])
                 if fresh_quote != payment['fee_quote']:
@@ -616,7 +665,14 @@ class SendService:
                 return self.get(owner, payment_id)
             claimed = True
             async with asyncio.timeout(60):
-                await self.wallets.backend.send_payment(record['material'], payment)
+                if payment['route'] in TOKEN_ROUTES:
+                    token = await self.wallets.backend.issue_token(record['material'], payment)
+                    if not isinstance(token, str) or not token.startswith(('cashuA', 'cashuB')):
+                        raise ValueError('Missing issued token')
+                    encrypted_result = self.wallets.store.cipher.encrypt(
+                        json.dumps({**payment, 'token': token}).encode())
+                else:
+                    await self.wallets.backend.send_payment(record['material'], payment)
             state = 'sent'
             # A local recipient need not wait for its next regular inbox poll.
             if self.receiver and payment['route'] in {'clear', 'ecash'}:
@@ -636,16 +692,31 @@ class SendService:
             if isinstance(exc, asyncio.CancelledError):
                 raise
         finally:
-            if claimed:
-                with closing(self.wallets.store.connect()) as db, db:
-                    db.execute("UPDATE outgoing_payments SET state=? WHERE id=? AND owner=? AND state='sending'", (locals().get('state', 'unknown'), payment_id, owner))
-            self.wallets.store.release(owner, lease)
+            try:
+                if claimed:
+                    with closing(self.wallets.store.connect()) as db, db:
+                        if encrypted_result is not None:
+                            db.execute("UPDATE outgoing_payments SET state='sent',encrypted=? WHERE id=? AND owner=? AND state='sending'",
+                                       (encrypted_result, payment_id, owner))
+                        else:
+                            db.execute("UPDATE outgoing_payments SET state=? WHERE id=? AND owner=? AND state='sending'", (state, payment_id, owner))
+            finally:
+                self.wallets.store.release(owner, lease)
         return self.get(owner, payment_id)
 
 
 def render(request, session, payment=None, message=None, status=200, assets=None, selected_asset="", values=None):
     # Pass only display fields, never invoices or encrypted journal contents.
     display = {k: payment[k] for k in ('id', 'address', 'wallet_address', 'amount', 'route', 'state', 'mint', 'unit', 'display_name', 'display_unit', 'proof_amount', 'receiver_input_fee') if k in payment} if payment else None
+    if display and payment['route'] in TOKEN_ROUTES:
+        display.update({k: payment['token_quote'][k] for k in ('sender_fee', 'receiver_fee', 'total_amount')})
+        if payment['state'] == 'sent' and payment.get('token'):
+            from app.record_previews import _qr_svg
+            display['token'] = payment['token']
+            try:
+                display['qr'] = _qr_svg(payment['token'])
+            except Exception:
+                display['qr'] = None  # Keep manual copy available after issuance.
     if display is not None and payment.get('discovery_source') == 'signed-inbox':
         display['inbox_relay'] = payment['relay']
     if display is not None and payment.get('fee_quote'):
@@ -656,7 +727,7 @@ def render(request, session, payment=None, message=None, status=200, assets=None
 
 
 @router.get('/account/send', include_in_schema=False)
-async def page(request: Request, payment: str = '', asset: str = ''):
+async def page(request: Request, payment: str = '', asset: str = '', issue: bool = False):
     session = await current_session(request)
     if not session:
         return RedirectResponse('/auth/login', 303)
@@ -669,7 +740,8 @@ async def page(request: Request, payment: str = '', asset: str = ''):
         assets = await service.clear_assets(owner) if not item else []
         if asset and not item and not any(row['id'] == asset for row in assets):
             return error_page(request, 'This Clear balance is no longer available. Return to Balances and choose an asset again.', 409)
-        return render(request, session, item, assets=assets, selected_asset=asset)
+        return render(request, session, item, assets=assets, selected_asset=asset,
+                      values={'payment_method': 'token'} if issue else None)
     except ValueError:
         return error_page(request, 'Payment not found.', 404)
     except Exception:
@@ -707,6 +779,8 @@ async def prepare(request: Request):
             address = str(form.get('address', ''))
             expected = None
             if form.get('card_payload'):
+                if form.get('payment_method') == 'token':
+                    raise PaymentInputError(N_('Issue a token without a recipient or comment.'))
                 if form.get('payment_method', 'auto') == 'lightning':
                     raise PaymentInputError('Lightning only requires a payment address, not a wallet card.')
                 from app import gift_credit
@@ -807,3 +881,16 @@ async def confirm(request: Request):
         return render(request, session, message='Your Acorn is busy. Return to this confirmation shortly.', status=409)
     except ValueError:
         return render(request, session, message='This confirmation is unavailable or expired. Check your transactions before starting again.', status=400)
+
+
+@router.post('/account/send/forget-token', include_in_schema=False)
+async def forget_token(request: Request):
+    session = await current_session(request)
+    if not session:
+        return RedirectResponse('/auth/login', 303)
+    form = await checked_form(request, session)
+    try:
+        request.app.state.send.forget_token(resolve_wallet_owner(session['user']), str(form.get('payment', '')))
+    except ValueError:
+        return error_page(request, 'Payment not found.', 404)
+    return RedirectResponse('/account', 303)
