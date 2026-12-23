@@ -7,7 +7,12 @@
 {% else %}<a class="balance-link" href="/account?credits=open#community-credits" aria-label="{{ _('Back to balances') }}"><p class="clear-amount">{{ '{:,}'.format(item.amount) }} <span>{{ item.display_unit }}</span></p></a><p class="note">{{ _("Tap your balance to return home.") }}</p>{% endif %}
 <details><summary>{{ _('Asset details') }}</summary><p class="breakable">{{ item.mint }}</p><p class="breakable">{{ item.unit }}</p></details>
 </section>
-{% if not balance_error and item.amount > 0 %}<p><a class="back-link" href="/account/send?asset={{ asset }}">{{ _('Send payment') }}</a></p>{% endif %}
+{% if not balance_error and item.amount > 0 %}
+<div class="balance-tools">
+  <a class="back-link" href="/account/send?asset={{ asset }}">{{ _('Send payment') }}</a>
+  <a class="back-link" href="/account/send?issue=1&amp;asset={{ asset }}">{{ _('Issue token') }}</a>
+</div>
+{% endif %}
 <section class="transaction-list" aria-labelledby="transactions-title">
 <h2 id="transactions-title">{{ _("Most recent transactions") }}</h2>
 {% if history_error %}<p class="note" role="status">{{ _("Acorn transaction history is unavailable right now.") }} <a href="/account/clear-transactions?asset={{ asset }}">{{ _('Try again') }}</a>.</p>{% endif %}

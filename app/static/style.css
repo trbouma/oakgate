@@ -667,5 +667,5 @@ body:not(.landing) > header { padding-block: 12px; gap: 12px; }
   .balance-entry { padding:15px 14px; gap:10px; font-size:1rem; }
   .credit-link { padding-bottom:6px; }
   .credit-actions { padding-inline:14px; }
-  .balance-tools { column-gap:16px; }
+  .balance-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px; text-align:center; overflow-wrap:anywhere; }
 }

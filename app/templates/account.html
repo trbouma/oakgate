@@ -63,7 +63,10 @@
           {% if part.keyset_id %}<p>{{ _("Keyset:") }} {{ part.keyset_id }}</p>{% endif %}
           {% endfor %}
         </details>
-        {% if item.amount > 0 %}<a class="back-link" href="/account/send?asset={{ item.asset_id }}">{{ _("Send %(unit)s") % {"unit": item.display_unit} }}</a>{% endif %}
+        {% if item.amount > 0 %}
+        <a class="back-link" href="/account/send?asset={{ item.asset_id }}">{{ _("Send %(unit)s") % {"unit": item.display_unit} }}</a>
+        <a class="back-link" href="/account/send?issue=1&amp;asset={{ item.asset_id }}">{{ _("Issue token") }}</a>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
@@ -71,6 +74,7 @@
   </details>
   <div class="balance-tools">
     <a class="back-link" href="/account/send">{{ _("Send payment") }}</a>
+    <a class="back-link" href="/account/send?issue=1">{{ _("Issue token") }}</a>
     <a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a>
     <a class="back-link" href="/account">{{ _("Refresh balances") }}</a>
   </div>

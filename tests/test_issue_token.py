@@ -125,3 +125,28 @@ def test_cash_face_value_respects_mint_fees():
         with pytest.raises(ValueError):
             await adapter.quote_token({}, 1)
     asyncio.run(run())
+
+
+def test_wallet_home_and_direct_token_navigation(tmp_path):
+    async def run():
+        client, sessions, wallets, backend, owner, service, _ = await prepared(tmp_path)
+        async with aclosing(client):
+            client._transport.app.state.send = service
+            backend.issue_token = AsyncMock()
+            for path in ('/account', '/account/transactions', '/account/send?issue=1',
+                         '/account/receive', '/account/preferences'):
+                page = await client.get(path)
+                assert page.status_code == 200
+                assert 'class="brand-icon" href="/account" aria-label="Balances"' in page.text
+                assert 'class="brand-disclosure"' not in page.text
+                if path in ('/account', '/account/transactions'):
+                    assert 'href="/account/send">Send payment</a>' in page.text
+                    assert 'href="/account/send?issue=1">Issue token</a>' in page.text
+                if path.endswith('issue=1'):
+                    assert '<h1>Issue token</h1>' in page.text and 'Review token' in page.text
+            service.clear_assets = AsyncMock(side_effect=RuntimeError())
+            page = await client.get('/account/send?issue=1')
+            assert 'Clear balances are unavailable' in page.text
+            assert 'Review token' in page.text and 'id="address"' not in page.text
+            backend.issue_token.assert_not_awaited()
+    asyncio.run(run())

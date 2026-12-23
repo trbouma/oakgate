@@ -747,7 +747,8 @@ async def page(request: Request, payment: str = '', asset: str = '', issue: bool
     except Exception:
         if asset:
             return error_page(request, 'Clear balances are unavailable. Return to Balances and try again.', 503)
-        return render(request, session, message='Clear balances are unavailable. Refresh to try again.')
+        return render(request, session, message='Clear balances are unavailable. Refresh to try again.',
+                      values={'payment_method': 'token'} if issue else None)
 
 
 @router.post('/account/send/card-session', include_in_schema=False)

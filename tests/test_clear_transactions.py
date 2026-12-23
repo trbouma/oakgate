@@ -95,6 +95,11 @@ def test_credit_links_keep_identical_labels_and_units_at_different_mints_separat
                 assert 'Community credits' in link and mint in link
                 assert f'<strong>{total} ' in link
                 detail = (await client.get(url)).text
+                issue_url = '/account/send?issue=1&amp;asset=' + asset_id(mint, UNIT)
+                assert issue_url in home and issue_url in detail
+                issue = await client.get(issue_url.replace('&amp;', '&'))
+                assert 'value="' + asset_id(mint, UNIT) + '" selected' in issue.text
+                assert 'Review token' in issue.text
                 assert shown in detail and hidden not in detail
                 assert f'{total} <span>credits</span>' in detail
     asyncio.run(run())
