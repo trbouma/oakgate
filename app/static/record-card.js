@@ -80,6 +80,13 @@
      port=channel;
      button.hidden=false;
      button.textContent=button.dataset.android;
-   },receive);
+   }, receive, {
+     busy:()=>!!(pending || active),
+     disconnected(){
+       port=null;
+       button.textContent=original;
+       button.hidden=typeof window.NDEFReader!=='function';
+     }
+  });
  }
 })();

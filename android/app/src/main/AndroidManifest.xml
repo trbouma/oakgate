@@ -13,6 +13,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="oakgatereader" android:host="reconnect" />
+            </intent-filter>
         </activity>
         <activity android:name=".NearbyActivity" android:exported="true"
             android:theme="@style/NfcSheetTheme" android:excludeFromRecents="true" android:taskAffinity="">

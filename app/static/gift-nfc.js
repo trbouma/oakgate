@@ -237,5 +237,13 @@
   window.connectWalletNfc(channel => {
     port = channel;
     channel.postMessage('gift_probe');
-  }, receive);
+  }, receive, {
+    probe: 'gift_probe', ack: 'oakgate-gift-v1',
+    busy: () => !!(current || busy),
+    disconnected() {
+      port = null;
+      $('controls').hidden = true;
+      status('Reconnect OakGate Wallet to use Android NFC.');
+    }
+  });
 })();

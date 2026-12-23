@@ -1,0 +1,10 @@
+<div id="wallet-reconnect" data-route="{{ reconnect_route }}" hidden>
+  <p class="note" role="status" aria-live="polite">{{ _('The Android wallet connection is unavailable.') }}
+  {% if reconnect_route.startswith('payment/') %}
+  {{ _('Reconnect to use Bluetooth with this token. Do not issue another token. If delivery was interrupted, check SmartThing first.') }}
+  {% else %}
+  {{ _('Reconnect to use Android NFC. A new wallet tab will open. Unsaved entries stay in this tab.') }}
+  {% endif %}</p>
+  <button class="secondary-action" type="button">{{ _('Reconnect OakGate Wallet') }}</button>
+  <p class="note" hidden>{{ _('If the wallet did not open, check that OakGate Wallet 0.8 or later is installed.') }}</p>
+</div>

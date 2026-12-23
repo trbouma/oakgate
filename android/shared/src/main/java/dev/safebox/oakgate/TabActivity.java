@@ -17,6 +17,9 @@ public abstract class TabActivity extends Activity {
     private Button open;
     private boolean channelRequested;
 
+    protected Uri startPage() { return HOME; }
+    protected boolean ownsSession() { return true; }
+
     protected final void resetChannel() { channelRequested = false; }
 
     protected boolean externalNavigation(int event) { return false; }
@@ -35,6 +38,7 @@ public abstract class TabActivity extends Activity {
     private final CustomTabsCallback callback = new CustomTabsCallback() {
         @Override public void onRelationshipValidationResult(int relation, Uri origin,
                 boolean valid, Bundle extras) {
+            if (!ownsSession()) return;
             if (relation != CustomTabsService.RELATION_USE_AS_ORIGIN || !HOME.equals(origin)) return;
             android.util.Log.i("OakGateTab", "Origin verified: " + valid);
             verified = valid;
@@ -47,6 +51,7 @@ public abstract class TabActivity extends Activity {
         }
 
         @Override public void onNavigationEvent(int event, Bundle extras) {
+            if (!ownsSession()) return;
             if (loaded && verified && externalNavigation(event)) return;
             if (event == NAVIGATION_STARTED || event == NAVIGATION_FAILED || event == NAVIGATION_ABORTED) {
                 loaded = channelRequested = false;
@@ -58,6 +63,7 @@ public abstract class TabActivity extends Activity {
         }
 
         @Override public void onMessageChannelReady(Bundle extras) {
+            if (!ownsSession()) return;
             if (verified && loaded && channelRequested && session != null) {
                 android.util.Log.i("OakGateTab", "Message channel ready");
                 CustomTabsSession current = session;
@@ -66,12 +72,14 @@ public abstract class TabActivity extends Activity {
         }
 
         @Override public void onPostMessage(String message, Bundle extras) {
+            if (!ownsSession()) return;
             if (verified && loaded) bridge.receive(message, SystemClock.elapsedRealtime());
         }
     };
 
     private final CustomTabsServiceConnection connection = new CustomTabsServiceConnection() {
         @Override public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
+            if (!ownsSession()) return;
             client.warmup(0);
             session = client.newSession(callback);
             if (session == null) {
@@ -84,6 +92,7 @@ public abstract class TabActivity extends Activity {
         }
 
         @Override public void onServiceDisconnected(ComponentName name) {
+            if (!ownsSession()) return;
             bridge.close();
             verified = loaded = channelRequested = false;
             session = null;
@@ -93,15 +102,20 @@ public abstract class TabActivity extends Activity {
     };
 
     private void launch() {
+        if (!ownsSession()) return;
         loaded = channelRequested = false;
         bridge.close();
         CustomTabsIntent tab = new CustomTabsIntent.Builder(session).setShowTitle(true).build();
         tab.intent.setPackage("com.android.chrome");
-        tab.launchUrl(this, HOME);
+        tab.launchUrl(this, startPage());
     }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!ownsSession()) {
+            finish();
+            return;
+        }
         open = new Button(this);
         open.setText(R.string.open_home);
         open.setEnabled(false);
@@ -112,7 +126,7 @@ public abstract class TabActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        bridge.close();
+        if (ownsSession()) bridge.close();
         verified = loaded = channelRequested = false;
         session = null;
         if (bound) unbindService(connection);

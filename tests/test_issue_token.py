@@ -59,6 +59,8 @@ def test_issue_review_copy_and_forget(tmp_path, clear):
                 assert 'no-store' in page.headers['cache-control']
                 assert f'data-receive-copy="{token}"' in page.text
                 assert ('nearby-refill.js' in page.text) == (clear == 'brazil')
+                assert (f'data-route="payment/{ident}"' in page.text) == (clear == 'brazil')
+                assert ('id="wallet-reconnect"' in page.text) == (clear == 'brazil')
                 assert ('data-credits="100"' in page.text) == (clear == 'brazil')
                 assert 'receive-copy.js' in page.text and token + '</textarea>' in page.text
             if clear:

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 
-function fixture(status=204){
+function fixture(status=204, monitor=false){
  const events={}, nodes={}, messages=[], calls=[];
  const listen=(target)=>(name,fn)=>(target[name]??=[]).push(fn);
  const fire=(target,name,value)=>target[name]?.forEach(fn=>fn(value));
@@ -12,13 +12,19 @@ function fixture(status=204){
    addEventListener(name,fn){listen(this.listeners)(name,fn);},
    closest(){return el('form');}, querySelector(){return el('submit');}
  };
+ const timers=new Map();
+ if(monitor){
+   el('wallet-reconnect').dataset={route:'send'};
+   el('wallet-reconnect').querySelector=s=>s==='button'?el('reconnect'):null;
+ }
  el('form').elements={csrf:{value:'original'}};
  const window={};window.top=window;
+ if(monitor)window.NDEFReader=class {};
  const location={origin:'https://oakgate.safebox.dev',pathname:'/account/send'};
  const document={getElementById:el,addEventListener:listen(events)};
  const port={postMessage:value=>messages.push(value),close(){}};
  const ctx={window,document,location,addEventListener:listen(events),crypto,isSecureContext:true,
-   btoa,atob,URLSearchParams,setTimeout:()=>1,clearTimeout(){},
+   btoa,atob,URLSearchParams,setTimeout(fn,ms){timers.set(ms,fn);return ms;},clearTimeout(ms){timers.delete(ms);},
    fetch:async(url,options)=>{calls.push([url,options.body.toString()]);return {status};}};
  vm.runInNewContext(fs.readFileSync('app/static/wallet-nfc.js','utf8'),ctx);
  vm.runInNewContext(fs.readFileSync('app/static/send-card.js','utf8'),ctx);
@@ -29,7 +35,7 @@ function fixture(status=204){
  const click=id=>fire(el(id).listeners,'click');
  const read=()=>{click('send-card-android');return messages.at(-1).split(':')[1];};
  const deliver=(id,payload)=>port.onmessage({data:id+':card_read:'+payload});
- return {el,connect,click,read,deliver,port,location,calls,document,event:name=>fire(events,name)};
+ return {el,connect,click,read,deliver,port,location,calls,document,messages,timers,event:name=>fire(events,name)};
 }
 const card=Buffer.alloc(160,42).toString('base64');
 
@@ -84,4 +90,20 @@ test('Android gift read requires current session and a single valid gift envelop
   assert.equal(f.el('send-card-payload').value,'');
   assert.equal(f.calls.length,1);
  }
+});
+
+test('wallet loss restores browser NFC and leaves an unsent form alone',()=>{
+ const f=fixture(204,true);
+ f.connect();
+ f.el('amount').value='75';
+ f.timers.get(10000)();
+ assert.equal(f.messages.at(-1),'wallet_probe');
+ f.timers.get(4000)();
+ assert.equal(f.el('send-card-android').hidden,true);
+ assert.equal(f.el('send-card-read').hidden,false);
+ assert.equal(f.el('wallet-reconnect').hidden,false);
+ f.click('reconnect');
+ assert.equal(f.location.href,'intent://reconnect/send#Intent;scheme=oakgatereader;package=dev.safebox.oakgate.pilot.live;end');
+ assert.equal(f.el('amount').value,'75');
+ assert.deepEqual(f.calls,[]);
 });

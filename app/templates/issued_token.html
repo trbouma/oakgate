@@ -19,12 +19,14 @@
 <button type="button" {% if payment.qr %}class="receive-qr-copy"{% else %}class="primary-action"{% endif %} data-receive-copy="{{ payment.token }}" aria-label="{{ _('Copy token') }}" aria-describedby="receive-copy-status">{% if payment.qr %}{{ payment.qr | safe }}{% else %}{{ _('Copy token') }}{% endif %}</button>
 <p id="receive-copy-status" role="status" aria-live="polite" data-copied="{{ _('Token copied.') }}" data-failed="{{ _('Open Show token and copy it manually.') }}">{% if payment.qr %}{{ _('Tap the QR code to copy the token.') }}{% else %}{{ _('QR unavailable. Copy the token instead.') }}{% endif %}</p>
 {% if payment.route == 'clear-token' and payment.mint == 'https://brazil-mint.safebox.dev' and payment.unit == 'cmu-008057f10479383f' and 1 <= payment.amount <= 100 and payment.token.startswith('cashuB') and payment.token|length <= 8192 %}
+{% set reconnect_route = 'payment/' ~ payment.id %}
+{% include 'wallet_reconnect.html' %}
 <div hidden id="nearby-refill">
 <button type="button" class="primary-action" data-credits="{{ payment.amount }}">{{ _('Send via Bluetooth') }}</button>
-<p role="status" aria-live="polite" class="note">{{ _('Tap Top up on SmartThing first. Compare both codes before accepting.') }}</p>
+<p role="status" aria-live="polite" class="note">{{ _('On SmartThing, tap Top up, then Receive via Bluetooth. Compare both codes before accepting.') }}</p>
 </div>
-<script src="/static/wallet-nfc.js?v=3" defer></script>
-<script src="/static/nearby-refill.js?v=1" defer></script>
+<script src="/static/wallet-nfc.js?v=4" defer></script>
+<script src="/static/nearby-refill.js?v=2" defer></script>
 {% endif %}
 <details><summary>{{ _('Show token') }}</summary>
 <textarea readonly spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="{{ _('Cashu token') }}">{{ payment.token }}</textarea>

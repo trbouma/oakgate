@@ -10,6 +10,22 @@ public class BridgeTest {
     private final Bridge bridge = new Bridge();
     private final ArrayList<String> output = new ArrayList<>();
 
+    @Test public void reconnectWaitsForExistingOperations() {
+        bridge.open(output::add);
+        bridge.receive("read_card:" + ID, 1);
+        assertTrue(bridge.hasLiveRequest(2));
+        bridge.receive("wallet_probe", 3);
+        assertTrue(bridge.claim(ID, 4));
+        assertTrue(bridge.hasLiveRequest(5));
+        bridge.complete(ID, "cancelled", 6);
+        assertFalse(bridge.hasLiveRequest(7));
+        bridge.receive(RefillTest.PACKET, 8);
+        assertNotNull(bridge.claimRefill(ID, 9));
+        bridge.receive("refill_probe", 10);
+        assertTrue(bridge.hasLiveRequest(40000));
+        assertFalse(bridge.hasLiveRequest(150009));
+    }
+
     @Test public void giftCredentialsOnlyForSend() {
         byte[] type = GiftRequest.MIME.getBytes();
         byte[] raw = new byte[100];

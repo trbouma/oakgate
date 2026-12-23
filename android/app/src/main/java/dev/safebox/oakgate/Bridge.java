@@ -25,6 +25,8 @@ final class Bridge {
         pending = null;
     }
 
+    boolean hasLiveRequest(long now) { return pending != null && now < deadline; }
+
     boolean isSuspended() { return suspendedUntil != 0; }
 
     boolean suspendForIntent(long now) {

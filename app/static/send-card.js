@@ -116,5 +116,12 @@
    port=channel;
    button.hidden=true;
    native.hidden=false;
- },receive);
+ }, receive, {
+   busy:()=>!!(pending || active),
+   disconnected(){
+     port=null;
+     native.hidden=true;
+     button.hidden=typeof window.NDEFReader!=='function';
+   }
+  });
 })();

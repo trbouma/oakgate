@@ -3256,3 +3256,31 @@ msgstr "Unité de crédit"
 
 msgid "This is the face value before fees. Only the mint can confirm whether the token is still spendable."
 msgstr "Il s’agit de la valeur nominale avant frais. Seule la mint peut confirmer si le jeton est encore utilisable."
+
+#: app/templates/wallet_reconnect.html
+msgid "The Android wallet connection is unavailable."
+msgstr "La connexion au portefeuille Android est indisponible."
+
+#: app/templates/wallet_reconnect.html
+msgid "Reconnect to use Bluetooth with this token. Do not issue another token. If delivery was interrupted, check SmartThing first."
+msgstr "Reconnectez-vous pour envoyer ce jeton par Bluetooth. N’émettez pas de nouveau jeton. Si l’envoi a été interrompu, vérifiez d’abord le solde de SmartThing."
+
+#: app/templates/wallet_reconnect.html
+msgid "Reconnect to use Android NFC. A new wallet tab will open. Unsaved entries stay in this tab."
+msgstr "Reconnectez-vous pour utiliser la fonction NFC d’Android. Le portefeuille s’ouvrira dans un nouvel onglet. Les données non enregistrées resteront dans cet onglet."
+
+#: app/templates/wallet_reconnect.html
+msgid "Reconnect OakGate Wallet"
+msgstr "Reconnecter le portefeuille OakGate"
+
+#: app/templates/wallet_reconnect.html
+msgid "If the wallet did not open, check that OakGate Wallet 0.8 or later is installed."
+msgstr "Si le portefeuille ne s’ouvre pas, vérifiez que la version 0.8 ou ultérieure du portefeuille OakGate est installée."
+
+#: app/templates/issued_token.html
+msgid "Send via Bluetooth"
+msgstr "Envoyer par Bluetooth"
+
+#: app/templates/issued_token.html
+msgid "On SmartThing, tap Top up, then Receive via Bluetooth. Compare both codes before accepting."
+msgstr "Sur SmartThing, touchez « Top up », puis « Receive via Bluetooth ». Comparez les deux codes avant d’accepter."

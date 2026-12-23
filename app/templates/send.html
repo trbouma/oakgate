@@ -55,6 +55,8 @@
 {% else %}
 <label for="payment-method">{{ _('Payment method') }}</label>
 <select id="payment-method" name="payment_method"><option value="auto">{{ _('Automatic') }}</option><option value="lightning"{% if values.payment_method | default('auto') == 'lightning' %} selected{% endif %}>{{ _('Lightning only (Cash)') }}</option></select>
+{% set reconnect_route = 'asset/' ~ selected_asset if selected_asset else 'send' %}
+{% include 'wallet_reconnect.html' %}
 <button type="button" id="send-card-android" hidden>Read card with Android</button>
 <button type="button" id="send-card-read" hidden>Read NFC payment card</button>
 <button type="button" id="send-card-cancel" hidden>Use payment address instead</button>
@@ -82,7 +84,7 @@
 </section>
 {% if not payment or payment.route not in ['clear', 'clear-request', 'clear-token'] %}<a class="back-link" href="/account/transactions">{{ _("Cash transactions") }}</a> · {% endif %}<a class="back-link" href="/account">{{ _("Back to balances") }}</a>
 {% if not issuing %}
-<script src="/static/wallet-nfc.js?v=3" defer></script>
-<script src="/static/send-card.js?v=gift-4" defer></script>
+<script src="/static/wallet-nfc.js?v=4" defer></script>
+<script src="/static/send-card.js?v=gift-5" defer></script>
 {% endif %}
 {% endblock %}

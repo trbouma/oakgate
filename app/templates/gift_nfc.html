@@ -1,5 +1,7 @@
 {% extends "base.html" %}{% block content %}
 <h1 class="account-page-title">Gift cards</h1>
+{% set reconnect_route = 'gifts' %}
+{% include 'wallet_reconnect.html' %}
 <section class="wallet-panel nfc-panel" id="gift-pilot" data-funding="{{ 1 if funding else 0 }}" data-csrf="{{ csrf }}">
   {% if funding %}
   <p>Writing a card costs nothing. To fund it, review the amounts and tap the same card again.
@@ -58,6 +60,6 @@
   </div>
   <a href="/account/cards">Back to NFC cards</a>
 </section>
-<script defer src="/static/wallet-nfc.js?v=3"></script>
-<script defer src="/static/gift-nfc.js?v=4"></script>
+<script defer src="/static/wallet-nfc.js?v=4"></script>
+<script defer src="/static/gift-nfc.js?v=5"></script>
 {% endblock %}
