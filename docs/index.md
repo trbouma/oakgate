@@ -146,6 +146,11 @@ Tap a gift card at a shop to spend Cash or community credits. Tap it
 against a friend’s phone to receive more. [Follow Sam’s card through both taps](two-way-payments.md)
 and see what happens to the balance at expiry.
 
+## Could I pay by Bluetooth?
+
+[Visit a market stall in this proposed checkout](direct-bluetooth-payments.md)
+and see how a phone could hand Cash or Clear credits directly to a nearby till.
+
 ## Start with what works today
 
 [Do I need an app to use OakGate?](using-oakgate.md)

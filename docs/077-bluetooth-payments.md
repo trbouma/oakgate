@@ -16,6 +16,9 @@ Start with two Android devices on the same OakGate home, both online.
 This proposal adds no permissions to installed apps and changes no live
 payment routes.
 
+For a separate proposal where the phones exchange a bearer token, see
+[081 — Direct Bluetooth Payments](081-direct-bluetooth-payments.md).
+
 ## Two ways to try it
 
 ### Wallet to wallet
