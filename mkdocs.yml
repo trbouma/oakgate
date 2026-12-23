@@ -55,6 +55,7 @@ nav:
       - Security Statement: security-statement.md
       - Using OakGate with or without an app: using-oakgate.md
       - Two wallets, one round trip: standalone-acorn-payments.md
+      - Every Wallet Is a Point of Sale: personal-point-of-sale.md
       - Paying by Bluetooth (proposal): direct-bluetooth-payments.md
       - How gift cards work: gift-cards.md
       - One card, two ways to pay: two-way-payments.md
@@ -102,6 +103,7 @@ nav:
       - Finding a payment inbox from an npub (079, proposal): 079-npub-inbox-discovery.md
       - SmartThing Bluetooth refills (080): 080-smartthing-bluetooth.md
       - Direct Bluetooth Payments (081, proposal): 081-direct-bluetooth-payments.md
+      - Every Wallet Is a Point of Sale (082): 082-every-wallet-is-a-point-of-sale.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md

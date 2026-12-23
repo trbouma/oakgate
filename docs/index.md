@@ -134,6 +134,12 @@ OakGate adds a managed experience around Acorn's capabilities. Safebox Web repre
 
 </div>
 
+## Every wallet is a point of sale
+
+You’ve fixed a flat tyre. The rider owes you five credits. [See how to
+take payment on your phone](personal-point-of-sale.md) and when to set
+up a separate till for volunteers.
+
 ## Two wallets, one round trip
 
 One person uses OakGate. The other manages their own Acorn wallet.
