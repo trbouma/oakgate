@@ -57,9 +57,9 @@
 <select id="payment-method" name="payment_method"><option value="auto">{{ _('Automatic') }}</option><option value="lightning"{% if values.payment_method | default('auto') == 'lightning' %} selected{% endif %}>{{ _('Lightning only (Cash)') }}</option></select>
 {% set reconnect_route = 'asset/' ~ selected_asset if selected_asset else 'send' %}
 {% include 'wallet_reconnect.html' %}
-<button type="button" id="send-card-android" hidden>Read card with Android</button>
-<button type="button" id="send-card-read" hidden>Read NFC payment card</button>
-<button type="button" id="send-card-cancel" hidden>Use payment address instead</button>
+<button type="button" class="secondary-action" id="send-card-android" hidden>Read card with Android</button>
+<button type="button" class="secondary-action" id="send-card-read" hidden>Read NFC payment card</button>
+<button type="button" class="secondary-action" id="send-card-cancel" hidden>Use payment address instead</button>
 <p id="send-card-status" role="status" aria-live="polite"></p>
 <input type="hidden" name="card_payload" id="send-card-payload" value="">
 <label for="address">{{ _("Payment address") }}</label><input id="address" name="address" type="text" inputmode="email" spellcheck="false" aria-describedby="address-help" required maxlength="254" autocomplete="off" autocapitalize="none" placeholder="name@example.com" value="{{ values.address | default('') }}">

@@ -6,7 +6,7 @@
 <p class="note">{{ _('On your POS device, choose Scan activation code. Keep this QR code private: the first browser to use it becomes the registered device.') }}</p>{% endif %}
 <label for="pos-key">{{ _('Activation key') }}</label>
 <textarea id="pos-key" readonly rows="4" autocomplete="off" spellcheck="false">{{ credential }}</textarea>
-<button type="button" id="copy-pos-key" data-copied="{{ _('Copied') }}">{{ _('Copy key') }}</button>
+<button type="button" class="secondary-action" id="copy-pos-key" data-copied="{{ _('Copied') }}">{{ _('Copy key') }}</button>
 <p>{{ _('The first browser to activate this key becomes the registered device. Keep the key for signing back in on that same browser after logout.') }}</p>
 <a class="primary-action" href="{{ pos_url }}" rel="noreferrer noopener" target="_blank">{{ _('Open POS') }}</a>
 <p class="note">{{ _('Device activation is ready. Payment collection will be added next.') }}</p>

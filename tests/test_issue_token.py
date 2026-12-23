@@ -139,6 +139,15 @@ def test_wallet_home_and_direct_token_navigation(tmp_path):
                 assert page.status_code == 200
                 assert 'class="brand-icon" href="/account" aria-label="Balances"' in page.text
                 assert 'class="brand-disclosure"' not in page.text
+                if path == '/account':
+                    actions, content = page.text.split('<main>', 1)
+                    assert 'class="wallet-actions balance-actions"' in actions
+                    for url in ('scan', 'receive', 'send', 'send?issue=1'):
+                        assert actions.count(f'class="primary-action" href="/account/{url}"') == 1
+                    assert 'href="/account/send"' not in content
+                    assert 'href="/account/send?issue=1"' not in content
+                else:
+                    assert 'wallet-actions balance-actions' not in page.text
                 if path in ('/account', '/account/transactions'):
                     assert 'href="/account/send">Send payment</a>' in page.text
                     assert 'href="/account/send?issue=1">Issue token</a>' in page.text

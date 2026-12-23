@@ -36,7 +36,7 @@
 <form method="post" action="/account/send/forget-token">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="payment" value="{{ payment.id }}">
-<button type="submit">{{ _('I saved the token. Remove this copy.') }}</button>
+<button class="secondary-action" type="submit">{{ _('I saved the token. Remove this copy.') }}</button>
 </form>
 <script src="/static/receive-copy.js?v=1" defer></script>
 {% elif payment.state == 'sent' %}

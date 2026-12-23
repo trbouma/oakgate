@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set balance_actions = wallet_enabled and wallet and wallet.status == 'active' %}
 {% block content %}
 <h1 id="wallet-title">{{ _("Your Balances") }}</h1>
 {% if not wallet or wallet.status != 'active' %}<p><a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a></p>{% endif %}
@@ -73,8 +74,6 @@
     {% else %}<p class="note">{{ _("No Clear balances yet.") }}</p>{% endif %}
   </details>
   <div class="balance-tools">
-    <a class="back-link" href="/account/send">{{ _("Send payment") }}</a>
-    <a class="back-link" href="/account/send?issue=1">{{ _("Issue token") }}</a>
     <a class="back-link" href="/account/payment-review">{{ _('Payment review') }}</a>
     <a class="back-link" href="/account">{{ _("Refresh balances") }}</a>
   </div>

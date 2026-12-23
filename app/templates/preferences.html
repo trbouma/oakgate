@@ -44,7 +44,7 @@
 {% if terminal.fingerprint %}<p class="note">{{ _('Device fingerprint') }}: <code>{{ terminal.fingerprint[:16] }}</code></p>{% endif %}
 {% if terminal.activated %}<p class="note">{{ _('Activated') }}: <time data-pos-time="{{ terminal.activated }}"></time><br>{{ _('Last seen') }}: <time data-pos-time="{{ terminal.last_seen }}"></time></p>{% endif %}
 {% if not terminal.revoked %}<form method="post" action="/account/pos/{{ terminal.id }}/revoke" data-pos-revoke data-confirm="{{ _('Revoke this terminal? It will lose access immediately.') }}">
-<input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ _('Revoke terminal') }}</button>
+<input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary-action" type="submit">{{ _('Revoke terminal') }}</button>
 </form>{% endif %}</article>{% endfor %}
 </section><script src="/static/pos-management.js" defer></script>
 {% endif %}

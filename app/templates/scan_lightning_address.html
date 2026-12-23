@@ -8,8 +8,8 @@
   <p class="scanner-status" data-scanner-status role="status" aria-live="polite">
     {{ _("Requesting camera access…") }}
   </p>
-  <button type="button" data-scanner-start hidden>{{ _("Start camera") }}</button>
-  <button type="button" data-scanner-stop hidden>{{ _("Stop camera") }}</button>
+  <button type="button" class="secondary-action" data-scanner-start hidden>{{ _("Start camera") }}</button>
+  <button type="button" class="secondary-action" data-scanner-stop hidden>{{ _("Stop camera") }}</button>
 </section>
 
 <form class="scan-form" method="post" action="/account/scan" autocomplete="off"
