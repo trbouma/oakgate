@@ -29,6 +29,15 @@ from app.send import render as payment_form, PaymentInputError
 
 router = APIRouter()
 
+TOKEN_MESSAGES = {
+    'SPENT': N_('This token has already been spent. It can’t be redeemed again.'),
+    'PARTIALLY_SPENT': N_('Part of this token has already been spent. Keep the token and contact the sender about the remaining value.'),
+    'PENDING': N_('The mint is still processing this token. Check your transactions before trying again.'),
+    'UNAVAILABLE': N_('OakGate couldn’t verify this token with the mint. No redemption was attempted. Scan or paste it again later.'),
+    'SPENT_RECEIPT': N_('The mint reports this token as spent. Your wallet has a pending receipt. Check your transactions before trying again.'),
+    'RECOVERY': N_('Your wallet has a pending receipt for this token. Check your balance and transactions before trying again.'),
+}
+
 
 def render(request, session, name, status=200, **context):
     return request.app.state.templates.TemplateResponse(request=request, name=name,
@@ -188,10 +197,17 @@ async def accept(request: Request):
                 await service.backend.accept_scanned_record(material, item['code'], label=label)
             else:
                 try:
-                    result = await service.backend.accept_scanned_token(material, item['code'])
+                    receiver = request.app.state.ecash
+                    result = await service.backend.accept_scanned_token(
+                        material, item['code'], background_recovery=bool(receiver and receiver.clear_available))
                 except WalletInputError:
                     return render(request, session, 'scan_result.html', status=400,
                                   message=N_('This Cash mint is not configured or known to your wallet. No token was redeemed.'))
+                state = result.get('token_status')
+                if state in TOKEN_MESSAGES:
+                    return render(request, session, 'scan_result.html',
+                                  status=503 if state == 'UNAVAILABLE' else 409,
+                                  message=TOKEN_MESSAGES[state])
                 if not result.get('accepted'):
                     raise ValueError('Acceptance unconfirmed')
         store.complete(owner, ident)

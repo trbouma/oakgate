@@ -3284,3 +3284,27 @@ msgstr "Envoyer par Bluetooth"
 #: app/templates/issued_token.html
 msgid "On SmartThing, tap Top up, then Receive via Bluetooth. Compare both codes before accepting."
 msgstr "Sur SmartThing, touchez « Top up », puis « Receive via Bluetooth ». Comparez les deux codes avant d’accepter."
+
+#: app/scan.py
+msgid "This token has already been spent. It can’t be redeemed again."
+msgstr "Ce jeton a déjà été dépensé. Il ne peut pas être encaissé de nouveau."
+
+#: app/scan.py
+msgid "Part of this token has already been spent. Keep the token and contact the sender about the remaining value."
+msgstr "Une partie de ce jeton a déjà été dépensée. Conservez le jeton et communiquez avec l’expéditeur au sujet du solde."
+
+#: app/scan.py
+msgid "The mint is still processing this token. Check your transactions before trying again."
+msgstr "La mint traite encore ce jeton. Vérifiez vos transactions avant de réessayer."
+
+#: app/scan.py
+msgid "OakGate couldn’t verify this token with the mint. No redemption was attempted. Scan or paste it again later."
+msgstr "OakGate n’a pas pu vérifier ce jeton auprès de la mint. Aucune tentative d’encaissement n’a été faite. Scannez ou collez le jeton de nouveau plus tard."
+
+#: app/scan.py
+msgid "Your wallet has a pending receipt for this token. Check your balance and transactions before trying again."
+msgstr "Votre portefeuille contient un reçu en attente pour ce jeton. Vérifiez votre solde et vos transactions avant de réessayer."
+
+#: app/scan.py
+msgid "The mint reports this token as spent. Your wallet has a pending receipt. Check your transactions before trying again."
+msgstr "La mint indique que ce jeton a été dépensé. Votre portefeuille contient un reçu en attente. Vérifiez vos transactions avant de réessayer."

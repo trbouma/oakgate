@@ -16,6 +16,7 @@ from acorn.acorn import Acorn
 from app.custody import CustodyStore
 from app.record_settings import RecordSettings
 from app.clear_balances import ClearLabels
+from app.clear_routing import clear_availability
 from app.payment_config import DEFAULT_MINT, secure_url
 
 DEFAULT_RELAY = 'wss://spurline.safebox.dev'
@@ -298,15 +299,48 @@ class AcornBackend:
             secure_url(mint, 'https')
         return {'mint': mint, 'amount': token.get_amount(), 'unit': unit}
 
-    async def accept_scanned_token(self, material, code):
+    @staticmethod
+    async def _fetch_token_states(mint, ys):
+        from app.send import public_json
+        return await public_json(secure_url(mint, 'https') + '/v1/checkstate',
+                                 body={'Ys': ys}, timeout=5, max_bytes=1024 * 1024)
+
+    async def accept_scanned_token(self, material, code, *, background_recovery=False):
         info = self.inspect_scanned_token(code)
         wallet = self.wallet(material)
-        if info['unit'] == 'sat':
+        cash = info['unit'] == 'sat'
+        if cash:
             await wallet.load_data(force_profile_creation=False)
             # An arbitrary issuer must not be able to inflate the Cash balance.
             trusted = {self.mint, *(url.rstrip('/') for url in wallet.known_mints.values() if url)}
             if info['mint'].rstrip('/') not in trusted:
                 raise WalletInputError('Unknown Cash mint')
+
+        # Keep instance-only Clear routes on Acorn's existing path. Never
+        # introduce a new outbound request to a private endpoint from a QR.
+        if cash or (clear_availability(info['mint']) == 'across-networks'
+                    and urlsplit(info['mint']).port in (None, 443)):
+            try:
+                state = await Acorn.check_token_status(code, fetch_states=self._fetch_token_states)
+            except Exception:
+                state = 'UNAVAILABLE'
+            if state != 'UNSPENT':
+                # A previous swap may have succeeded before its replacement
+                # proofs reached the relay. Never stage a second receipt.
+                prior = None if cash else await wallet.get_pasted_clear_receipt(code)
+                if not prior:
+                    return {'accepted': False, 'token_status': state}
+                if background_recovery and prior.get('status') == 'pending':
+                    # The inbox already retries this receipt under its own lease.
+                    # Don't compete with it or time out on relay propagation.
+                    status = 'SPENT_RECEIPT' if state == 'SPENT' else 'RECOVERY'
+                    return {'accepted': False, 'token_status': status}
+                try:
+                    return await wallet.accept_pending_clear_receipt(prior['event_id'])
+                except Exception:
+                    return {'accepted': False, 'token_status': 'RECOVERY'}
+
+        if cash:
             _, amount = await wallet.accept_token(code)
             return {'accepted': 0 < amount <= info['amount'], 'amount': amount}
         receipt = await wallet.stage_pasted_clear_token(code)
