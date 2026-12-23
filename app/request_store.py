@@ -38,5 +38,7 @@ class RequestStore:
 
     def recent(self, owner):
         with closing(self.custody.connect()) as db:
-            ids = [r['id'] for r in db.execute('SELECT id FROM wallet_requests WHERE owner=? ORDER BY created DESC LIMIT 30', (owner,))]
+            ids = [r['id'] for r in db.execute(
+                "SELECT id FROM wallet_requests WHERE owner=? AND state NOT IN "
+                "('float-open','float-held','float-complete') ORDER BY created DESC LIMIT 30", (owner,))]
         return [self.get(owner, ident) for ident in ids]

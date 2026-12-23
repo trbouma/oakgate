@@ -15,8 +15,11 @@ import java.util.*;
 
 @SuppressLint("MissingPermission") // Scan and connect both checked before start. Handle revocation on each call.
 public final class NearbyActivity extends Activity {
-    private static UUID uuid(int n) {
-        return UUID.fromString("6bb36f70-2d45-464a-b3b7-33291d7bb95" + n);
+    private boolean collecting;
+    private String sealed, cacheKey;
+    private byte[] sender;
+    private UUID uuid(int n) {
+        return UUID.fromString("6bb36f70-2d45-464a-b3b7-33291d7bb9" + (collecting ? "6" : "5") + n);
     }
     private static final String[] PERMISSIONS = {Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT};
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -38,10 +41,11 @@ public final class NearbyActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         Intent intent = getIntent();
         if (state != null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData()==null ||
-                !intent.getData().toString().matches("oakgatereader://refill/[a-f0-9-]{36}")) {
+                !intent.getData().toString().matches("oakgatereader://(?:refill|collect)/[a-f0-9-]{36}")) {
             finish();
             return;
         }
+        collecting = "collect".equals(intent.getData().getHost());
         id = intent.getData().getLastPathSegment();
         NfcSheet.show(this);
         title = findViewById(R.id.prompt);
@@ -49,7 +53,7 @@ public final class NearbyActivity extends Activity {
         confirm = findViewById(R.id.confirm);
         cancel = findViewById(R.id.cancel);
         cancel.setOnClickListener(v -> finish());
-        title.setText("SmartThing top up");
+        title.setText(collecting ? "Collect 1 Inference Credit" : "SmartThing top up");
         detail.setText("Connecting to OakGate…");
         start = SystemClock.elapsedRealtime();
         claim();
@@ -57,11 +61,20 @@ public final class NearbyActivity extends Activity {
 
     private void claim() {
         long now = SystemClock.elapsedRealtime();
-        refill = Bridge.INSTANCE.claimRefill(id,now);
-        if (refill==null) {
+        if (collecting) packet = Bridge.INSTANCE.claimCollection(id,now);
+        else refill = Bridge.INSTANCE.claimRefill(id,now);
+        if (collecting ? packet==null : refill==null) {
             if (now-start<4000) ui.postDelayed(this::claim,60);
             else finish();
             return;
+        }
+        if (collecting) {
+            cacheKey = Base64.getEncoder().encodeToString(packet);
+            sealed = getSharedPreferences("collection", MODE_PRIVATE).getString(cacheKey, null);
+            if (sealed != null) {
+                end(true,"Resuming saved delivery in OakGate.");
+                return;
+            }
         }
         ui.postDelayed(() -> end(false,"Bluetooth timed out."),120000);
         if (Build.VERSION.SDK_INT<31) end(false,"This pilot requires Android 12 or newer.");
@@ -82,7 +95,7 @@ public final class NearbyActivity extends Activity {
     }
 
     private void scan() {
-        detail.setText("Tap Top up on SmartThing. Keep both screens open.");
+        detail.setText(collecting ? "Press EXIT on Chatterbox to collect. Keep both screens open." : "Tap Top up on SmartThing. Keep both screens open.");
         try {
             BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
             if (adapter==null || (scanner=adapter.getBluetoothLeScanner())==null) {
@@ -143,12 +156,13 @@ public final class NearbyActivity extends Activity {
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int result) {
             operation(g,result,() -> {
-                if (!sent || c!=upload) return;
+                if ((!sent && !collecting) || c!=upload) return;
                 if (offset<packet.length) {
                     int begin=offset;
                     offset=Math.min(offset+20,packet.length);
                     write(Arrays.copyOfRange(packet,begin,offset));
-                } else poll();
+                } else if (collecting) confirm.setEnabled(true);
+                else poll();
             });
         }
     };
@@ -156,10 +170,51 @@ public final class NearbyActivity extends Activity {
     private void read(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value,int result) {
         operation(g,result,() -> {
             if (sent && c==status) {
+                if (collecting) {
+                    if (Arrays.equals(value, "wait".getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
+                        ui.postDelayed(this::poll,500);
+                        return;
+                    }
+                    if (value==null || value.length<=93 || value.length>512 ||
+                            !MessageDigest.isEqual(sender,Arrays.copyOf(value,65))) {
+                        end(false,"Invalid collection packet.");
+                        return;
+                    }
+                    // Only ciphertext is stored. The private key stays at OakGate.
+                    sealed = Base64.getEncoder().encodeToString(value);
+                    if (!getSharedPreferences("collection", MODE_PRIVATE).edit().clear()
+                            .putString(cacheKey,sealed).commit()) {
+                        end(false,"Could not save delivery. Retry from this wallet.");
+                        return;
+                    }
+                    end(true,"Return to OakGate to verify wallet credit.");
+                    return;
+                }
                 if (MessageDigest.isEqual(receipt,value)) end(true,"SmartThing saved the token. Do not spend this copy again.");
                 else ui.postDelayed(this::poll,500);
             } else if (!sent && uuid(1).equals(c.getUuid()) && value!=null && value.length==65) {
                 try {
+                    if (collecting) {
+                        if (value[0]!=4) { end(false,"Invalid sender."); return; }
+                        sender=value.clone();
+                        byte[] binding=Arrays.copyOf(packet,146);
+                        System.arraycopy(sender,0,binding,81,65);
+                        title.setText("Check Chatterbox");
+                        detail.setText("Clear Brazil · 1 Inference Credit\n\n"+Refill.code(binding,8)+
+                                "\n\nPress OK on the panel only if all 16 characters match. EXIT cancels.");
+                        confirm.setEnabled(false);
+                        confirm.setText("Codes match · Receive");
+                        confirm.setVisibility(View.VISIBLE);
+                        confirm.setOnClickListener(v -> {
+                            if (done || sent) return;
+                            sent=true;
+                            confirm.setVisibility(View.GONE);
+                            poll();
+                        });
+                        offset=20;
+                        write(Arrays.copyOf(packet,20));
+                        return;
+                    }
                     new SecureRandom().nextBytes(receipt);
                     packet=refill.seal(value,receipt);
                     title.setText("Check SmartThing");
@@ -206,6 +261,15 @@ public final class NearbyActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         try { if (scanner!=null) scanner.stopScan(scanCallback); } catch (RuntimeException ignored) {}
         try { if (link!=null) link.close(); } catch (RuntimeException ignored) {}
+        if (collecting && packet!=null) {
+            Bridge.INSTANCE.complete(id,saved?"packet:"+sealed:"unknown",SystemClock.elapsedRealtime());
+            title.setText(saved?"Delivery saved":"Collection interrupted");
+            detail.setText(message);
+            confirm.setVisibility(View.GONE);
+            cancel.setText("Close");
+            packet=null;
+            return;
+        }
         if (refill!=null) Bridge.INSTANCE.complete(id,saved?"stored":"unknown",SystemClock.elapsedRealtime());
         refill=null;
         packet=null;

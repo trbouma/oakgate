@@ -110,3 +110,35 @@ card resolution and payment confirmation remain mandatory.
 
 To disable the pilot remove the Android button and the pilot association.
 Browser NFC, authentication and existing payment routes remain independent.
+
+## Collect from a CrowPanel with Wallet 0.9
+
+This pilot needs the matching OakGate service, a signed Android wallet
+with the verified origin connection, Android 12 or newer, and a CrowPanel
+running Chatterbox with its Float enabled. No POS changes are required.
+
+1. Select **Receive → Receive via Bluetooth**. On a panel offering **Collect 1**, press **EXIT**.
+2. Tap **Connect to SmartThing**. Compare all 16 characters. If they match, tap
+   **Codes match · Receive** on the phone and press **OK** on the panel.
+   Use **EXIT** before approval to cancel.
+3. Close the native sheet and wait for OakGate to confirm one Clear Brazil
+   Inference Credit. A saved delivery alone is insufficient. If interrupted,
+   use the same wallet and **Receive via Bluetooth** again. On the panel,
+   **EXIT** checks the receipt or resumes the exact encrypted delivery.
+
+The wallet server creates a P-256 key per collection ticket and stores it
+inside the existing encrypted wallet request store. The Android intent carries
+only a request UUID. BLE service ending in b960 uses b961 for the panel's
+uncompressed public key, b962 for the 16-byte ticket and 65-byte receiver
+public key, and b963 for the encrypted response. The match code is the first
+eight SHA-256 bytes of the ticket and both public keys in receiver-first order.
+Both sides derive a 32-byte AES-GCM key with ECDH and HKDF-SHA256, using the
+81-byte ticket and receiver key as salt and `SmartThing float v1` as context.
+The authenticated data is the match-code input. The envelope contains the
+panel key, 12-byte nonce, encrypted CashuB note and 16-byte tag.
+
+Only the encrypted envelope is cached on the phone. OakGate binds the first
+valid envelope to the authenticated wallet before attempting Acorn redemption.
+The panel checks the ticket and exact envelope digest over HTTPS. Successful
+redemption removes the server's ticket key and ciphertext. Unresolved tickets
+remain locked for recovery. Test with one disposable credit before wider use.

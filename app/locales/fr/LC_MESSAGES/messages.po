@@ -3308,3 +3308,33 @@ msgstr "Votre portefeuille contient un reçu en attente pour ce jeton. Vérifiez
 #: app/scan.py
 msgid "The mint reports this token as spent. Your wallet has a pending receipt. Check your transactions before trying again."
 msgstr "La mint indique que ce jeton a été dépensé. Votre portefeuille contient un reçu en attente. Vérifiez vos transactions avant de réessayer."
+
+msgid "Receive via Bluetooth"
+msgstr "Recevoir par Bluetooth"
+
+msgid "Confirming one Inference Credit with OakGate…"
+msgstr "Confirmation d’un crédit d’inférence avec OakGate…"
+
+msgid "Received 1 Inference Credit from Clear Brazil."
+msgstr "Un crédit d’inférence de Clear Brazil reçu."
+
+msgid "Credit unconfirmed. Retry here with the same wallet and check your balance."
+msgstr "Crédit non confirmé. Réessayez ici avec le même portefeuille et vérifiez votre solde."
+
+msgid "Collection interrupted. Retry with this wallet."
+msgstr "Réception interrompue. Réessayez avec ce portefeuille."
+
+msgid "Press EXIT on Chatterbox, then connect and compare the codes."
+msgstr "Appuyez sur EXIT sur Chatterbox, puis connectez-vous et comparez les codes."
+
+msgid "Connect to SmartThing · 1 Inference Credit"
+msgstr "Connexion à SmartThing · 1 crédit d’inférence"
+
+msgid "Retry with this wallet to check delivery."
+msgstr "Réessayez avec ce portefeuille pour vérifier la réception."
+
+msgid "Collection unavailable. Try again."
+msgstr "Réception indisponible. Réessayez."
+
+msgid "Reconnect with OakGate Wallet 0.9 or later to collect from SmartThing."
+msgstr "Reconnectez-vous avec OakGate Wallet 0.9 ou une version ultérieure pour recevoir un crédit de SmartThing."

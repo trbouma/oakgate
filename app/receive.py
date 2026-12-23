@@ -13,8 +13,10 @@ from app.record_previews import _qr_svg
 from app.clear_routing import clear_availability
 
 from app.receive_amount import receive_amount
+from app.float_receive import router as float_router
 
 router = APIRouter()
+router.include_router(float_router)
 
 
 def render(request, session, status=200, **context):

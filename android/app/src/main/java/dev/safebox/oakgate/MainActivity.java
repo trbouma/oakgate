@@ -16,6 +16,9 @@ public final class MainActivity extends TabActivity {
         if (link == null || !Bridge.INSTANCE.hasLiveRequest(android.os.SystemClock.elapsedRealtime())) {
             current = owner;
         }
+        android.content.SharedPreferences envelopes = getApplicationContext()
+                .getSharedPreferences("collection", MODE_PRIVATE);
+        Bridge.INSTANCE.clearEnvelope = key -> envelopes.edit().remove(key).apply();
         super.onCreate(state);
     }
 

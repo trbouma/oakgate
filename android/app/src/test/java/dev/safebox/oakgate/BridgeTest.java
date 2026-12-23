@@ -10,6 +10,25 @@ public class BridgeTest {
     private final Bridge bridge = new Bridge();
     private final ArrayList<String> output = new ArrayList<>();
 
+    @Test public void collectionIsExclusiveAndTicketBound() {
+        bridge.open(output::add);
+        bridge.receive("collect_probe",1);
+        assertEquals("oakgate-collect-v1",output.get(1));
+        byte[] ticket = new byte[81];
+        bridge.receive("collect:"+ID+":"+Base64.getEncoder().encodeToString(ticket),2);
+        assertNull(bridge.claimCollection(ID,3));
+        ticket[16]=4;
+        bridge.receive("collect:"+ID+":"+Base64.getEncoder().encodeToString(ticket),4);
+        assertFalse(bridge.claim(ID,5));
+        assertNull(bridge.claimRefill(ID,5));
+        assertArrayEquals(ticket,bridge.claimCollection(ID,6));
+        assertNull(bridge.claimCollection(ID,7));
+        bridge.receive(RefillTest.PACKET,8);
+        bridge.complete(ID,"packet:sealed",100000);
+        assertEquals(ID+":packet:sealed",output.get(2));
+        assertEquals("/account/receive",Reconnect.path("oakgatereader://reconnect/receive"));
+    }
+
     @Test public void reconnectWaitsForExistingOperations() {
         bridge.open(output::add);
         bridge.receive("read_card:" + ID, 1);

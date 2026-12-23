@@ -9,6 +9,7 @@ final class Reconnect {
         if (link == null || link.length() > 110 || !link.startsWith(PREFIX)) return "";
         String route = link.substring(PREFIX.length());
         if (route.equals("gifts")) return "/account/cards/gifts";
+        if (route.equals("receive")) return "/account/receive";
         if (route.equals("send")) return "/account/send";
         if (route.matches("asset/[a-f0-9]{64}")) return "/account/send?asset=" + route.substring(6);
         if (route.matches("payment/[A-Za-z0-9_-]{32}")) return "/account/send?payment=" + route.substring(8);

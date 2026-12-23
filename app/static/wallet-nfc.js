@@ -7,7 +7,7 @@
  window.connectWalletNfc = (connected, receive, options = {}) => {
    const notice = document.getElementById?.('wallet-reconnect');
    const route = notice?.dataset?.route;
-   const enabled = /^(?:send|gifts|asset\/[0-9a-f]{64}|record\/[0-9a-f]{32}|payment\/[A-Za-z0-9_-]{32})$/.test(route);
+   const enabled = /^(?:send|receive|gifts|asset\/[0-9a-f]{64}|record\/[0-9a-f]{32}|payment\/[A-Za-z0-9_-]{32})$/.test(route);
    const busy = () => options.busy?.() || false;
    const probe = options.probe || 'wallet_probe';
    const ack = options.ack || hello;

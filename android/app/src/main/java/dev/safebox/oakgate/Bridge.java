@@ -14,6 +14,8 @@ final class Bridge {
     private String pending;
     private GiftRequest gift;
     private Refill refill;
+    private byte[] collection;
+    Consumer<String> clearEnvelope = key -> {};
     private long deadline;
     private boolean claimed, record;
     private long suspendedUntil;
@@ -22,6 +24,7 @@ final class Bridge {
         if (gift != null) gift.cancel();
         gift = null;
         refill = null;
+        collection = null;
         pending = null;
     }
 
@@ -73,6 +76,25 @@ final class Bridge {
             return;
         }
         if (message.length() > 192) return;
+        if (message.matches("collect_done:[A-Za-z0-9+/]{108}")) {
+            clearEnvelope.accept(message.substring(13));
+            return;
+        }
+        if (message.equals("collect_probe")) {
+            port.accept("oakgate-collect-v1");
+            return;
+        }
+        if (message.startsWith("collect:")) {
+            if (hasLiveRequest(now) || !message.matches("collect:[0-9a-f-]{36}:[A-Za-z0-9+/]{108}")) return;
+            byte[] ticket = Base64.getDecoder().decode(message.substring(45));
+            if (ticket.length != 81 || ticket[16] != 4) return;
+            clearRequest();
+            collection = ticket;
+            pending = message.substring(8,44);
+            deadline = now + TIMEOUT;
+            claimed = false;
+            return;
+        }
         if (message.equals("wallet_probe")) {
             port.accept("oakgate-wallet-v3");
             return;
@@ -101,6 +123,12 @@ final class Bridge {
         }
     }
 
+    byte[] claimCollection(String id, long now) {
+        if (collection == null || !take(id, now)) return null;
+        deadline = now + 150_000;
+        return collection.clone();
+    }
+
     Refill claimRefill(String id, long now) {
         if (refill == null || !take(id, now)) return null;
         deadline = now + 150_000;
@@ -112,7 +140,7 @@ final class Bridge {
     }
 
     boolean claim(String id, long now) {
-        return refill == null && gift == null && take(id, now);
+        return collection == null && refill == null && gift == null && take(id, now);
     }
 
     private boolean take(String id, long now) {
