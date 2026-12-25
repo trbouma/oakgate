@@ -32,7 +32,7 @@ def linked(request, monkeypatch):
 
     class Relay:
         events = []
-        lose_ack = False
+        lose_ack_at = None
         offline = False
 
         def __init__(self, relays, **kwargs):
@@ -54,7 +54,7 @@ def linked(request, monkeypatch):
         def publish(self, event):
             assert event.is_valid()
             self.events.append(event)
-            if self.lose_ack:
+            if len(self.events) == self.lose_ack_at:
                 raise TimeoutError
 
     monkeypatch.setattr(runtime, 'ClientPool', Relay)
@@ -72,7 +72,8 @@ PREF = dict(size='large', order='oldest')
 REPORT = dict(title='Barbecue', markdown='# Café\n<script>private report</script>')
 
 
-def test_scoped_recovery(linked):
+@pytest.mark.parametrize('lost_ack', [1, 2], ids=['record', 'index'])
+def test_scoped_recovery(linked, lost_ack):
     service, client, owner, secret, link, relay = linked
     account = secrets.token_hex(32)
     handle = link(account)
@@ -90,12 +91,17 @@ def test_scoped_recovery(linked):
             assert (await send('preferences.update',size='normal',order='newest',version=1)).json()['version']==2
             assert (await send('preferences.update',**PREF,version=1)).status_code == 409
             assert (await send('preferences.read')).json()['record']['version'] == 2
-            relay.lose_ack = True
-            assert (await send('report.create',**REPORT)).status_code == 202
-            relay.lose_ack = False
             before = len(relay.events)
+            relay.lose_ack_at = before + lost_ack
+            assert (await send('report.create',**REPORT)).status_code == 202
+            relay.lose_ack_at = None
+            assert len(relay.events) == before + lost_ack
             saved = (await send('report.create',**REPORT)).json()
-            assert len(relay.events) == before
+            # Retry publishes only a missing index, never a second report.
+            assert len(relay.events) == before + 2
+            body, index = relay.events[-2:]
+            assert body.tags.get_tag_value_pos('d') != index.tags.get_tag_value_pos('d')
+            assert index.tags.get_tag_value_pos('d') == relay.events[before-1].tags.get_tag_value_pos('d')
             assert (await send('report.create',**REPORT)).json() == saved
             assert (await send('report.list')).json() == {'reports':[saved['record_id']]}
             assert (await send('report.read',record='settings')).status_code == 400
@@ -114,7 +120,7 @@ def test_scoped_recovery(linked):
             other = secrets.token_hex(32)
             handle = link(other)
             assert (await send('report.read',account=other,record=saved['record_id'])).json()['record'] is None
-            assert len(relay.events)==before
+            assert len(relay.events) == before + 2
     asyncio.run(run())
 
 

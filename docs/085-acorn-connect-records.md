@@ -35,8 +35,13 @@ as input. Disable logging of headers and bodies on both services and proxies.
 | report.read | record | One report or null |
 
 Sizes are normal and large. Sort order is newest or oldest. Report titles
-are limited to 240 characters. Acorn limits a serialized payload to 16 KiB,
-the collection including receipts to 48 KiB and its lifetime to 128 writes.
+are limited to 240 characters. Acorn limits each serialized payload to 16 KiB
+and each collection to 128 successful writes. New collections store each
+record version in its own encrypted event. The 48 KiB limit applies to
+the encrypted index's plaintext, including receipts. Existing snapshots
+retain the 48 KiB combined limit until explicitly migrated. Updating
+OakGate does not migrate them. A retry after a lost acknowledgement can
+reuse a staged record and publish just the missing index.
 Use only reviewed reports. Pattern checks cannot recognize every secret.
 
 ## Consistency and recovery
