@@ -18,11 +18,17 @@ PERMISSIONS = {
     'report.create': 'Save new reports',
 }
 REQUEST_SECONDS = 300
-QUERY = """SELECT r.*, a.name, a.origin, a.disabled_at, a.permissions AS ceiling,
+GRANT_ROWS = """r.*, a.name, a.origin, a.disabled_at, a.permissions AS ceiling,
                   d.approved, d.allowed, d.decided_at, v.revoked_at
            FROM acorn_connect.requests r JOIN acorn_connect.applications a USING(app_id)
            LEFT JOIN acorn_connect.decisions d USING(id)
            LEFT JOIN acorn_connect.revocations v USING(id)"""
+
+
+QUERY = 'SELECT ' + GRANT_ROWS
+PAIR_QUERY = ('SELECT p.id AS pair_id, p.session_ref, t.redeemed_at, ' + GRANT_ROWS + """
+              LEFT JOIN acorn_connect.pairings p ON p.id=r.id
+              LEFT JOIN acorn_connect.receipts t ON t.id=r.id""")
 
 
 class Refused(Exception):
@@ -58,8 +64,12 @@ def check_wallet(db, owner, wallet_id):
         raise Refused
 
 
+def waiting(row):
+    return row.get('pair_id') is not None and row['redeemed_at'] is None
+
+
 def expiry(row):
-    if row['approved']:
+    if row['approved'] and not waiting(row):
         return row['decided_at'] + row['days'] * 86400
     return row['created_at'] + REQUEST_SECONDS
 
@@ -73,7 +83,9 @@ def status(row, now):
         return 'Disabled'
     if now >= expiry(row):
         return 'Expired'
-    return 'Active' if row['approved'] else 'Pending'
+    if not row['approved']:
+        return 'Pending'
+    return 'Approved' if waiting(row) else 'Active'
 
 
 @dataclass(frozen=True)
@@ -87,47 +99,52 @@ class Connect:
     def __init__(self, store, issuer):
         self.store = store
         self.issuer = issuer
+        self.query = QUERY
+        self.pairing = False
 
     def request_access(self, *, owner, wallet_id, app_id, origin, secret, account_ref, permissions, days):
         """Internal only. Pairing must supply the wallet from a verified invitation."""
+        with closing(self.store.connect()) as db, db:
+            return self._request(db, owner, wallet_id, app_id, origin, secret, account_ref, permissions, days)
+
+    def _request(self, db, owner, wallet_id, app_id, origin, secret, account_ref, permissions, days):
         if (not isinstance(account_ref, str) or not re.fullmatch('[a-f0-9]{32,64}', account_ref)
                 or type(days) is not int or days not in (1, 7, 30)):
             raise Refused
-        with closing(self.store.connect()) as db, db:
-            app = authenticate(db, app_id, secret, origin)
-            requested = scopes(permissions, app['permissions'].split())
-            check_wallet(db, owner, wallet_id)
-            now = int(time.time())
-            existing = db.execute(QUERY + ' WHERE r.app_id=? AND (r.account_ref=? OR r.wallet_id=?)',
-                                  (app_id, account_ref, wallet_id))
-            if any(status(row, now) in ('Active', 'Pending') for row in existing):
-                raise Refused
-            handle = secrets.token_hex(16)
-            code = f'{secrets.randbelow(1000000):06d}'
-            db.execute("""INSERT INTO acorn_connect.requests
-                (id,issuer,app_id,account_ref,owner,wallet_id,permissions,code,days,created_at,version)
-                VALUES(?,?,?,?,?,?,?,?,?,?,1)""",
-                (handle, self.issuer, app_id, account_ref, owner, wallet_id, requested, code, days, now))
-            return handle, code
+        app = authenticate(db, app_id, secret, origin)
+        requested = scopes(permissions, app['permissions'].split())
+        check_wallet(db, owner, wallet_id)
+        now = int(time.time())
+        existing = db.execute(self.query + ' WHERE r.app_id=? AND (r.account_ref=? OR r.wallet_id=?)',
+                              (app_id, account_ref, wallet_id))
+        if any(status(row, now) in ('Active', 'Pending', 'Approved') for row in existing):
+            raise Refused
+        handle = secrets.token_hex(16)
+        code = f'{secrets.randbelow(1000000):06d}'
+        db.execute("""INSERT INTO acorn_connect.requests
+            (id,issuer,app_id,account_ref,owner,wallet_id,permissions,code,days,created_at,version)
+            VALUES(?,?,?,?,?,?,?,?,?,?,1)""",
+            (handle, self.issuer, app_id, account_ref, owner, wallet_id, requested, code, days, now))
+        return handle, code
 
     def overview(self, owner):
         with closing(self.store.connect()) as db:
             now = int(time.time())
-            rows = db.execute(QUERY + """ WHERE r.owner=? AND r.issuer=? AND EXISTS
+            rows = db.execute(self.query + """ WHERE r.owner=? AND r.issuer=? AND EXISTS
                 (SELECT 1 FROM wallets w WHERE w.owner=r.owner AND w.wallet_id=r.wallet_id
                  AND w.status='active') ORDER BY r.created_at DESC""", (binding_owner(db, owner), self.issuer))
             return [dict(row, status=status(row, now), expires=expiry(row)) for row in rows]
 
     def decide(self, owner, handle, action, permissions=()):
         with closing(self.store.connect()) as db, db:
-            row = db.execute(QUERY + ' WHERE r.id=? AND r.owner=? AND r.issuer=?',
+            row = db.execute(self.query + ' WHERE r.id=? AND r.owner=? AND r.issuer=?',
                              (handle, owner, self.issuer)).fetchone()
             if not row:
                 raise Refused
             check_wallet(db, owner, row['wallet_id'])
             now = int(time.time())
             state = status(row, now)
-            if state == 'Active' and action == 'revoke' and not permissions:
+            if state in ('Active', 'Approved') and action == 'revoke' and not permissions:
                 db.execute('INSERT INTO acorn_connect.revocations(id,revoked_at) VALUES(?,?)', (handle, now))
                 return
             if state != 'Pending' or action not in ('approve', 'deny'):
@@ -140,7 +157,7 @@ class Connect:
 
     def _bound(self, db, app_id, origin, secret, account_ref, handle):
         authenticate(db, app_id, secret, origin)
-        row = db.execute(QUERY + ' WHERE r.id=? AND r.app_id=? AND r.account_ref=? AND r.issuer=?',
+        row = db.execute(self.query + ' WHERE r.id=? AND r.app_id=? AND r.account_ref=? AND r.issuer=?',
                          (handle, app_id, account_ref, self.issuer)).fetchone()
         if not row:
             raise Refused
@@ -184,4 +201,19 @@ def configured(wallets, issuer):
                     return None
     except DATABASE_ERRORS:
         return None
-    return Connect(wallets.store, issuer)
+    service = Connect(wallets.store, issuer)
+    try:
+        with closing(wallets.store.connect()) as db:
+            if db.execute("SELECT to_regclass('acorn_connect.pairings') IS NOT NULL").fetchone()[0]:
+                # Enforce receipt checks even when invitation routes are switched off.
+                service.query = PAIR_QUERY
+                db.execute(service.query + ' LIMIT 0')
+                service.pairing = all(db.execute(
+                    """SELECT has_table_privilege(?, 'INSERT') AND has_table_privilege(?, 'SELECT')
+                        AND NOT has_table_privilege(?, 'UPDATE,DELETE,TRUNCATE')
+                        AND NOT has_any_column_privilege(?, 'UPDATE')""",
+                    (f'acorn_connect.{table}',) * 4).fetchone()[0]
+                    for table in ('invitations', 'pairings', 'receipts'))
+    except DATABASE_ERRORS:
+        return None
+    return service

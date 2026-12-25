@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ _('Pair with Taskwell') }}</h1>
+<section class="wallet-panel">
+  <p>{{ _('Wallet fingerprint') }} <code>{{ wallet }}</code></p>
+  <p>{{ _('Sign in to Taskwell, choose Connect Acorn and scan this private code or paste the invitation. It expires in five minutes and replaces older unused codes.') }}</p>
+  <div class="record-qr">{{ qr|safe }}</div>
+  <label>{{ _('Private invitation') }}<textarea readonly rows="4">{{ invitation }}</textarea></label>
+  <p>{{ _('After scanning, review the request here. Compare both screens before approving. Then finish pairing in Taskwell.') }}</p>
+  <a class="primary-action" href="/account/connected-apps">{{ _('Review request') }}</a>
+</section>
+{% endblock %}

@@ -108,3 +108,5 @@ after testing. Never use a production or shared database.
 ```sh
 poetry run python -m pytest -q tests/test_acorn_connect.py tests/test_acorn_boundary.py
 ```
+
+For the optional QR pairing flow, see [084 — Acorn Connect QR pairing](084-acorn-connect-pairing.md).

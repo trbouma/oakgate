@@ -49,6 +49,9 @@ async def decide(request: Request):
             or any(len(form.getlist(key)) != 1 for key in ('csrf', 'id', 'action'))
             or not re.fullmatch('[0-9a-f]{32}', form['id'])):
         raise HTTPException(400)
+    if request.app.state.acorn_pairing and form['action'] == 'approve':
+        from app.acorn_pairing import limit
+        await limit(request, 'approve', owner, 10)
     try:
         await run_in_threadpool(request.app.state.acorn_connect.decide, owner, form['id'],
                                 form['action'], form.getlist('permission'))

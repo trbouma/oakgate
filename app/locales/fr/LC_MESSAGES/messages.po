@@ -3407,3 +3407,24 @@ msgstr "Lire les rapports"
 
 msgid "Save new reports"
 msgstr "Enregistrer de nouveaux rapports"
+
+msgid "Pair with Taskwell"
+msgstr "Associer Taskwell"
+
+msgid "Finish pairing in Taskwell by"
+msgstr "Terminez l’association dans Taskwell avant le"
+
+msgid "Sign in to Taskwell, choose Connect Acorn and scan this private code or paste the invitation. It expires in five minutes and replaces older unused codes."
+msgstr "Connectez-vous à Taskwell, choisissez Connect Acorn et scannez ce code privé ou collez l’invitation. Il expire dans cinq minutes et remplace les anciens codes inutilisés."
+
+msgid "Private invitation"
+msgstr "Invitation privée"
+
+msgid "After scanning, review the request here. Compare both screens before approving. Then finish pairing in Taskwell."
+msgstr "Après la lecture, vérifiez la demande ici. Comparez les deux écrans avant d’approuver. Terminez ensuite l’association dans Taskwell."
+
+msgid "Review request"
+msgstr "Vérifier la demande"
+
+msgid "Approved"
+msgstr "Approuvée"

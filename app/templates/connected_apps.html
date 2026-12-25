@@ -2,13 +2,19 @@
 {% block content %}
 <h1 class="account-page-title">{{ _('Connected apps') }}</h1>
 <p>{{ _('Apps can only access their own records. They cannot spend your funds. Signing out does not revoke access.') }}</p>
+{% if request.app.state.acorn_pairing %}
+<form method="post" action="/account/connected-apps/invite" class="wallet-panel">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="primary-action" type="submit">{{ _('Pair with Taskwell') }}</button>
+</form>
+{% endif %}
 {% for item in connections %}
 <section class="wallet-panel">
   <h2>{{ item.name }} · {{ _(item.status) }}</h2>
   <p>{{ item.origin }}</p>
   <p>{{ _('Account reference') }} <code><bdi>{{ item.account_ref }}</bdi></code></p>
   <p>{{ _('Wallet fingerprint') }} <code>{{ item.wallet_id[:16] }}</code></p>
-  {% if item.status in ('Pending', 'Active') %}
+  {% if item.status in ('Pending', 'Approved', 'Active') %}
   <form method="post" action="/account/connected-apps">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="id" value="{{ item.id }}">
@@ -23,7 +29,8 @@
     <button type="submit" class="secondary-action" name="action" value="deny">{{ _('Deny') }}</button>
     <button type="submit" class="primary-action" name="action" value="approve">{{ _('Approve selected permissions') }}</button>
     {% else %}
-    <p>{{ _('Access expires') }} {{ item.until }}</p>
+    {% if item.status == 'Approved' %}<p>{{ _('Finish pairing in Taskwell by') }} {{ item.until }}</p>
+    {% else %}<p>{{ _('Access expires') }} {{ item.until }}</p>{% endif %}
     <ul>{% for key in item.allowed.split() %}<li>{{ _(labels[key]) }}</li>{% endfor %}</ul>
     <p>{{ _('Revoking stops future access. It cannot erase copies the app already has.') }}</p>
     <button type="submit" class="secondary-action" name="action" value="revoke">{{ _('Revoke access') }}</button>
