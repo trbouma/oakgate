@@ -141,6 +141,10 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
     if app.state.acorn_pairing:
         from app.acorn_pairing import router as pairing_router
         app.include_router(pairing_router)
+        if os.getenv('OAKGATE_ACORN_RECORDS', '').lower() == 'true':
+            from app import acorn_records
+            if acorn_records.ready(app.state.acorn_connect):
+                app.include_router(acorn_records.router)
     app.include_router(nfc_router)
     from app.nfc_login import router as nfc_login_router
     app.include_router(nfc_login_router)

@@ -84,3 +84,5 @@ installed. Without the hosted path the cross-repository test is skipped.
 TASKWELL_HOSTED_TEST_DIR="$PWD/../taskwell/hosted" poetry run python -m pytest -q \
   tests/test_acorn_pairing.py tests/test_acorn_connect.py tests/test_acorn_boundary.py
 ```
+
+For optional record storage, see [085 — Taskwell preferences and completed assignments](085-acorn-connect-records.md).

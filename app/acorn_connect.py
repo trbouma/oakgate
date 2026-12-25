@@ -177,13 +177,16 @@ class Connect:
     def authorize(self, *, app_id, origin, secret, account_ref, handle, permission):
         """One current decision, never a reusable capability or a record gateway."""
         with closing(self.store.connect()) as db, db:
-            row = self._bound(db, app_id, origin, secret, account_ref, handle)
-            if status(row, int(time.time())) != 'Active':
-                raise Refused
-            for field in ('permissions', 'ceiling', 'allowed'):
-                scopes([permission], row[field].split())
-            check_wallet(db, row['owner'], row['wallet_id'])
-            return Collection(row['wallet_id'], app_id, account_ref)
+            return self.authorized_target(db, app_id, origin, secret, account_ref, handle, permission)[1]
+
+    def authorized_target(self, db, app_id, origin, secret, account_ref, handle, permission, *, paired=False):
+        row = self._bound(db, app_id, origin, secret, account_ref, handle)
+        if status(row, int(time.time())) != 'Active' or (paired and not row.get('pair_id')):
+            raise Refused
+        for field in ('permissions', 'ceiling', 'allowed'):
+            scopes([permission], row[field].split())
+        check_wallet(db, row['owner'], row['wallet_id'])
+        return row['owner'], Collection(row['wallet_id'], app_id, account_ref)
 
 
 def configured(wallets, issuer):

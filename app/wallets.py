@@ -57,6 +57,12 @@ class AcornBackend:
     def wallet(self, material):
         return self._new_wallet(material, Acorn)
 
+    def application_records(self, material, app_id, account_ref):
+        wallet = self.wallet(material)
+        if wallet.public_identity()['npub'] != material['npub']:
+            raise WalletInputError('Wallet identity mismatch')
+        return wallet.app_records(app_id, account_ref)
+
     def gift_payer(self, material):
         from app.gift_payer import GiftPayer
         return self._new_wallet(material, GiftPayer)
@@ -669,6 +675,16 @@ class WalletService:
         if relay not in self.allowed_relays:
             raise WalletInputError('This bootstrap relay is not enabled by the OakGate operator.')
         return relay
+
+    def application_records(self, owner, collection):
+        record = self.store.get(owner)
+        if not record or record['status'] != 'active':
+            raise WalletInputError('Wallet unavailable')
+        material = record['material']
+        if hashlib.sha256(material['npub'].encode()).hexdigest() != collection.wallet_id:
+            raise WalletInputError('Wallet identity mismatch')
+        self.relay(material['relay'])
+        return self.backend.application_records(material, collection.app_id, collection.account_ref)
 
     async def balance(self, material):
         self.relay(material['relay'])
