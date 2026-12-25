@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="account-page-title">{{ _('Connected apps') }}</h1>
+<p>{{ _('Apps can only access their own records. They cannot spend your funds. Signing out does not revoke access.') }}</p>
+{% for item in connections %}
+<section class="wallet-panel">
+  <h2>{{ item.name }} · {{ _(item.status) }}</h2>
+  <p>{{ item.origin }}</p>
+  <p>{{ _('Account reference') }} <code><bdi>{{ item.account_ref }}</bdi></code></p>
+  <p>{{ _('Wallet fingerprint') }} <code>{{ item.wallet_id[:16] }}</code></p>
+  {% if item.status in ('Pending', 'Active') %}
+  <form method="post" action="/account/connected-apps">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ item.id }}">
+    {% if item.status == 'Pending' %}
+    <p>{{ _('Approve only if both screens show this code and account reference.') }} <strong>{{ item.code }}</strong></p>
+    <p>{{ _('Request expires') }} {{ item.until }} · {{ _('Days of access') }} {{ item.days }}</p>
+    <fieldset><legend>{{ _('Select the permissions to grant') }}</legend>
+      {% for key in item.permissions.split() %}
+      <label><input type="checkbox" name="permission" value="{{ key }}"> {{ _(labels[key]) }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="secondary-action" name="action" value="deny">{{ _('Deny') }}</button>
+    <button type="submit" class="primary-action" name="action" value="approve">{{ _('Approve selected permissions') }}</button>
+    {% else %}
+    <p>{{ _('Access expires') }} {{ item.until }}</p>
+    <ul>{% for key in item.allowed.split() %}<li>{{ _(labels[key]) }}</li>{% endfor %}</ul>
+    <p>{{ _('Revoking stops future access. It cannot erase copies the app already has.') }}</p>
+    <button type="submit" class="secondary-action" name="action" value="revoke">{{ _('Revoke access') }}</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</section>
+{% else %}
+<p>{{ _('No connected apps or pending requests.') }}</p>
+{% endfor %}
+<p><a href="/account/preferences">{{ _('Back to Preferences') }}</a></p>
+{% endblock %}

@@ -129,6 +129,13 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
                                       and gift_activation.enabled(app.state.gift_provisioning))
     if app.state.gift_nfc_enabled:
         app.include_router(gift_nfc.router)
+    app.state.acorn_connect = None
+    if os.getenv('OAKGATE_ACORN_CONNECT', '').lower() == 'true':
+        from app.acorn_connect import configured
+        app.state.acorn_connect = configured(app.state.wallets, settings.origin)
+        if app.state.acorn_connect:
+            from app.acorn_connect_routes import router as connect_router
+            app.include_router(connect_router)
     app.include_router(nfc_router)
     from app.nfc_login import router as nfc_login_router
     app.include_router(nfc_login_router)
@@ -150,7 +157,7 @@ def create_app(settings=None, store=None, provider=None, wallets=None):
             response.headers["Referrer-Policy"] = (
                 "strict-origin" if request.url.path.startswith("/account") else "no-referrer"
             )
-        if request.url.path.startswith(('/account/recovery', '/account/cards')):
+        if request.url.path.startswith(('/account/recovery', '/account/cards', '/account/connected-apps')):
             response.headers['Cache-Control'] = 'no-store, private, max-age=0'
             response.headers['Pragma'] = 'no-cache'
             response.headers['Referrer-Policy'] = 'strict-origin'

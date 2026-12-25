@@ -48,5 +48,8 @@
 </form>{% endif %}</article>{% endfor %}
 </section><script src="/static/pos-management.js" defer></script>
 {% endif %}
+{% if request.app.state.acorn_connect %}
+<p><a href="/account/connected-apps">{{ _('Connected apps') }}</a></p>
+{% endif %}
 <p><a href="/account/cards">{{ _('Your NFC cards') }}</a></p>
 {% endblock %}

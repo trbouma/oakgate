@@ -3329,7 +3329,7 @@ post-quantum = ["liboqs-python (>=0.14.1,<0.17.0)"]
 type = "git"
 url = "https://github.com/trbouma/safebox-acorn.git"
 reference = "main"
-resolved_reference = "213c4765a9bff1ed54102614cb6db7cd1d0b55cc"
+resolved_reference = "5fe862eda9358ad10f40e9c416ed241407a2fccd"
 
 [[package]]
 name = "secp256k1"

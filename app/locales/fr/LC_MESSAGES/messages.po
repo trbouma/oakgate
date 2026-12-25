@@ -3338,3 +3338,72 @@ msgstr "Réception indisponible. Réessayez."
 
 msgid "Reconnect with OakGate Wallet 0.9 or later to collect from SmartThing."
 msgstr "Reconnectez-vous avec OakGate Wallet 0.9 ou une version ultérieure pour recevoir un crédit de SmartThing."
+
+msgid "Connected apps"
+msgstr "Applications connectées"
+
+msgid "Apps can only access their own records. They cannot spend your funds. Signing out does not revoke access."
+msgstr "Les applications ont uniquement accès à leurs propres dossiers. Elles ne peuvent pas dépenser vos fonds. La déconnexion ne révoque pas leur accès."
+
+msgid "Account reference"
+msgstr "Référence du compte"
+
+msgid "Wallet fingerprint"
+msgstr "Empreinte du portefeuille"
+
+msgid "Approve only if both screens show this code and account reference."
+msgstr "Approuvez uniquement si les deux écrans affichent ce code et cette référence de compte."
+
+msgid "Request expires"
+msgstr "Expiration de la demande"
+
+msgid "Days of access"
+msgstr "Durée en jours"
+
+msgid "Select the permissions to grant"
+msgstr "Choisissez les autorisations à accorder"
+
+msgid "Deny"
+msgstr "Refuser"
+
+msgid "Approve selected permissions"
+msgstr "Accorder les autorisations sélectionnées"
+
+msgid "Access expires"
+msgstr "Expiration de l’accès"
+
+msgid "Revoking stops future access. It cannot erase copies the app already has."
+msgstr "La révocation bloque les accès futurs. Elle ne peut pas effacer les copies déjà détenues par l’application."
+
+msgid "Revoke access"
+msgstr "Révoquer l’accès"
+
+msgid "No connected apps or pending requests."
+msgstr "Aucune application connectée ni demande en attente."
+
+msgid "Pending"
+msgstr "En attente"
+
+msgid "Disabled"
+msgstr "Désactivée"
+
+msgid "Denied"
+msgstr "Refusée"
+
+msgid "Read preferences"
+msgstr "Lire les préférences"
+
+msgid "Create preferences"
+msgstr "Créer des préférences"
+
+msgid "Update preferences"
+msgstr "Modifier les préférences"
+
+msgid "List report metadata"
+msgstr "Consulter les métadonnées des rapports"
+
+msgid "Read reports"
+msgstr "Lire les rapports"
+
+msgid "Save new reports"
+msgstr "Enregistrer de nouveaux rapports"
