@@ -54,6 +54,7 @@ nav:
   - Understand OakGate:
       - Security Statement: security-statement.md
       - Using OakGate with or without an app: using-oakgate.md
+      - Your wallet and the apps you connect: root-application.md
       - Two wallets, one round trip: standalone-acorn-payments.md
       - Every Wallet Is a Point of Sale: personal-point-of-sale.md
       - Paying by Bluetooth (proposal): direct-bluetooth-payments.md
@@ -104,6 +105,10 @@ nav:
       - SmartThing Bluetooth refills (080): 080-smartthing-bluetooth.md
       - Direct Bluetooth Payments (081, proposal): 081-direct-bluetooth-payments.md
       - Every Wallet Is a Point of Sale (082): 082-every-wallet-is-a-point-of-sale.md
+      - Acorn Connect application consent (083): 083-acorn-connect.md
+      - Pairing with Taskwell (084): 084-acorn-connect-pairing.md
+      - Taskwell preferences and reports (085): 085-acorn-connect-records.md
+      - OakGate as the User’s Root Application (086): 086-oakgate-as-the-users-root-application.md
       - Publishing a release: 048-release-process.md
       - Pre-release red-team exercise: 043-pre-release-red-team-exercise.md
       - Local development and documentation: getting-started.md

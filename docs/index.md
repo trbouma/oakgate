@@ -134,6 +134,12 @@ OakGate adds a managed experience around Acorn's capabilities. Safebox Web repre
 
 </div>
 
+## Your wallet and the apps you connect
+
+Can you let an app save a report without letting it spend your credits?
+[Follow Leah from laptop to phone](root-application.md) as she connects
+Taskwell, chooses what it can access and learns how to turn that access off.
+
 ## Every wallet is a point of sale
 
 You’ve fixed a flat tyre. The rider owes you five credits. [See how to
