@@ -135,6 +135,12 @@ class AcornBackend:
             raise RuntimeError('Clear discovery has pending failures')
         return result
 
+    async def _background_clear_states(self, mint, ys):
+        if (clear_availability(mint) != 'across-networks'
+                or urlsplit(mint).port not in (None, 443)):
+            raise ValueError('No public Clear status endpoint')
+        return await self._fetch_token_states(mint, ys)
+
     async def settle_clear(self, material, batch_size=1):
         wallet = self.wallet(material)
         pending = await wallet.get_clear_receipts(status='pending')
@@ -147,10 +153,15 @@ class AcornBackend:
             started = time.monotonic()
             status = 'error'
             try:
-                result = await wallet.accept_pending_clear_receipt(receipt['event_id'])
+                result = await wallet.accept_pending_clear_receipt(
+                    receipt['event_id'], background_fetch_states=self._background_clear_states)
                 if result.get('accepted'):
                     accepted += 1
-                status = 'complete'
+                    status = 'complete'
+                else:
+                    # Preserve the durable receipt and use the usual inbox backoff.
+                    failed = True
+                    status = 'deferred_spent' if result.get('token_status') == 'SPENT' else 'deferred'
             except Exception as exc:
                 failed = True
                 logging.getLogger(__name__).warning(

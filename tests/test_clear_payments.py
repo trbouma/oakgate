@@ -129,7 +129,8 @@ def test_acorn_receipt_retry_does_not_duplicate_accepted_receipts(monkeypatch):
         backend = AcornBackend()
         pending = [{'event_id':'a'}, {'event_id':'b'}]
         attempts = []
-        async def accept(event_id):
+        async def accept(event_id, *, background_fetch_states):
+            assert background_fetch_states == backend._background_clear_states
             attempts.append(event_id)
             if event_id == 'a': raise RuntimeError('mint offline')
             pending[:] = [row for row in pending if row['event_id'] != event_id]
@@ -190,3 +191,29 @@ def test_clear_uses_wallet_directory_without_social_lookup(tmp_path, supported):
                 backend.send_payment.assert_not_awaited()
             fetch.assert_not_awaited()
     asyncio.run(run())
+
+
+def test_background_clear_deferral_keeps_retry_and_settles_other_receipts(monkeypatch, caplog):
+    backend = AcornBackend()
+    wallet = SimpleNamespace(
+        get_clear_receipts=AsyncMock(return_value=[{'event_id': 'a'}, {'event_id': 'b'}]),
+        accept_pending_clear_receipt=AsyncMock(side_effect=[
+            {'accepted': False, 'status': 'pending', 'token_status': 'SPENT'},
+            {'accepted': True}]))
+    monkeypatch.setattr(backend, 'wallet', lambda material: wallet)
+    result = asyncio.run(backend.settle_clear({}, batch_size=2))
+    assert result == {'accepted_count': 1, 'retry_pending': True}
+    assert 'status=deferred_spent' in caplog.text
+    assert wallet.accept_pending_clear_receipt.await_count == 2
+
+
+def test_background_clear_check_uses_public_mint_policy(monkeypatch):
+    backend = AcornBackend()
+    fetch = AsyncMock(return_value={'states': []})
+    monkeypatch.setattr(backend, '_fetch_token_states', fetch)
+    for mint in ('https://127.0.0.1', 'https://clear.example:8443'):
+        with pytest.raises(ValueError):
+            asyncio.run(backend._background_clear_states(mint, ['public-id']))
+    fetch.assert_not_awaited()
+    asyncio.run(backend._background_clear_states(MINT, ['public-id']))
+    fetch.assert_awaited_once_with(MINT, ['public-id'])
