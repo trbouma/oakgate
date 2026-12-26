@@ -16,6 +16,35 @@ Use **OakGate NFC Pilot** for the live test on oakgate.safebox.dev. The
 separately installed debug app can browse OakGate but cannot activate the
 native button. Chrome and NFC are required. Use test accounts and cards.
 
+## Wallet 0.10 · Scan via Bluetooth
+
+Use the signed wallet on Android 12 or later with the matching OakGate
+Scan page. On the Waveshare POS, tap **Request 1 credit**. In the wallet
+choose **Scan → Scan via Bluetooth**. Grant Nearby devices permission and
+compare all eight characters with the display. If they differ, cancel.
+**Codes match · Review** reads the request again and opens the usual
+payment review. Check the amount, credit and remaining time on the POS
+before confirming once. If Bluetooth is unavailable, use the camera
+for the same request. Never pay twice after an uncertain result.
+
+The verified wallet channel advertises `oakgate-pos-scan-v1`. The request
+ID is single-use and restricted to this operation. A read-only BLE service
+`6bb36f70-2d45-464a-b3b7-33291d7bb970` supplies characteristic
+`6bb36f70-2d45-464a-b3b7-33291d7bb971`. The first 16 bytes are the
+quote ID, followed by the unsigned 32-bit expiry in UTC seconds, big endian.
+Version 1 fixes the exact one-credit Clear Brazil NUT-18 profile. The
+wallet reconstructs the canonical QR text and shows the first four bytes
+of its SHA-256 digest as eight uppercase hex characters. For quote
+`00112233445566778899aabbccddeeff` the comparison code is `FCA2F6E5`.
+This helps distinguish nearby requests. It does not authenticate the
+merchant or establish that the request remains unpaid. Confirm receipt
+on the POS. A different request profile needs a new service version.
+
+Check cancellation, permission denial, expiry and disconnect before
+approval. Test camera and clipboard fallback, NFC, issuing a Bluetooth
+top-up and collecting a Float credit separately. The web button stays
+hidden without the native capability.
+
 ## Wallet 0.5 and POS 0.9
 
 Both apps use the NFC bottom sheet in `shared/src/main`. On the wallet,

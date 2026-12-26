@@ -10,6 +10,27 @@ public class BridgeTest {
     private final Bridge bridge = new Bridge();
     private final ArrayList<String> output = new ArrayList<>();
 
+    @Test public void paymentScanRequiresSeparateLiveClaim() {
+        bridge.open(output::add);
+        bridge.receive("pos_probe",1);
+        assertEquals("oakgate-pos-scan-v1",output.get(1));
+        bridge.receive("pos_scan:"+ID,2);
+        assertFalse(bridge.claim(ID,3));
+        assertNull(bridge.claimCollection(ID,4));
+        assertNull(bridge.claimRefill(ID,5));
+        assertFalse(bridge.claimPayment("other",6));
+        assertTrue(bridge.claimPayment(ID,7));
+        assertFalse(bridge.claimPayment(ID,8));
+        bridge.receive("collect_probe",10);
+        bridge.complete(ID,"cancelled",100000);
+        assertEquals(ID+":cancelled",output.get(3));
+        bridge.receive("read_card:"+ID,100001);
+        bridge.receive("pos_scan:"+ID,100002);
+        assertFalse(bridge.claimPayment(ID,100003));
+        assertTrue(bridge.claim(ID,100004));
+        assertEquals("/account/scan",Reconnect.path("oakgatereader://reconnect/scan"));
+    }
+
     @Test public void collectionIsExclusiveAndTicketBound() {
         bridge.open(output::add);
         bridge.receive("collect_probe",1);

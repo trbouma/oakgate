@@ -1,6 +1,8 @@
 <div id="wallet-reconnect" data-route="{{ reconnect_route }}" hidden>
   <p class="note" role="status" aria-live="polite">{{ _('The Android wallet connection is unavailable.') }}
-  {% if reconnect_route == 'receive' %}
+  {% if reconnect_route == 'scan' %}
+  {{ _('Reconnect to scan a Bluetooth payment request with OakGate Wallet 0.10 or later.') }}
+  {% elif reconnect_route == 'receive' %}
   {{ _('Reconnect with OakGate Wallet 0.9 or later to collect from SmartThing.') }}
   {% elif reconnect_route.startswith('payment/') %}
   {{ _('Reconnect to use Bluetooth with this token. Do not issue another token. If delivery was interrupted, check SmartThing first.') }}

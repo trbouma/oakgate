@@ -15,11 +15,12 @@ import java.util.*;
 
 @SuppressLint("MissingPermission") // Scan and connect both checked before start. Handle revocation on each call.
 public final class NearbyActivity extends Activity {
-    private boolean collecting;
+    private boolean collecting, scanningPayment, paymentClaimed, checking;
+    private PosRequest candidate;
     private String sealed, cacheKey;
     private byte[] sender;
     private UUID uuid(int n) {
-        return UUID.fromString("6bb36f70-2d45-464a-b3b7-33291d7bb9" + (collecting ? "6" : "5") + n);
+        return UUID.fromString("6bb36f70-2d45-464a-b3b7-33291d7bb9" + (scanningPayment ? "7" : collecting ? "6" : "5") + n);
     }
     private static final String[] PERMISSIONS = {Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT};
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -41,10 +42,11 @@ public final class NearbyActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         Intent intent = getIntent();
         if (state != null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData()==null ||
-                !intent.getData().toString().matches("oakgatereader://(?:refill|collect)/[a-f0-9-]{36}")) {
+                !intent.getData().toString().matches("oakgatereader://(?:refill|collect|payment-request)/[a-f0-9-]{36}")) {
             finish();
             return;
         }
+        scanningPayment = "payment-request".equals(intent.getData().getHost());
         collecting = "collect".equals(intent.getData().getHost());
         id = intent.getData().getLastPathSegment();
         NfcSheet.show(this);
@@ -53,7 +55,7 @@ public final class NearbyActivity extends Activity {
         confirm = findViewById(R.id.confirm);
         cancel = findViewById(R.id.cancel);
         cancel.setOnClickListener(v -> finish());
-        title.setText(collecting ? "Collect 1 Inference Credit" : "SmartThing top up");
+        title.setText(scanningPayment ? "Scan via Bluetooth" : collecting ? "Collect 1 Inference Credit" : "SmartThing top up");
         detail.setText("Connecting to OakGate…");
         start = SystemClock.elapsedRealtime();
         claim();
@@ -61,9 +63,10 @@ public final class NearbyActivity extends Activity {
 
     private void claim() {
         long now = SystemClock.elapsedRealtime();
-        if (collecting) packet = Bridge.INSTANCE.claimCollection(id,now);
+        if (scanningPayment) paymentClaimed = Bridge.INSTANCE.claimPayment(id,now);
+        else if (collecting) packet = Bridge.INSTANCE.claimCollection(id,now);
         else refill = Bridge.INSTANCE.claimRefill(id,now);
-        if (collecting ? packet==null : refill==null) {
+        if (scanningPayment ? !paymentClaimed : collecting ? packet==null : refill==null) {
             if (now-start<4000) ui.postDelayed(this::claim,60);
             else finish();
             return;
@@ -95,7 +98,8 @@ public final class NearbyActivity extends Activity {
     }
 
     private void scan() {
-        detail.setText(collecting ? "Press EXIT on Chatterbox to collect. Keep both screens open." : "Tap Top up on SmartThing. Keep both screens open.");
+        detail.setText(scanningPayment ? "Request one credit on the Waveshare POS. Keep both screens open." :
+                collecting ? "Press EXIT on Chatterbox to collect. Keep both screens open." : "Tap Top up on SmartThing. Keep both screens open.");
         try {
             BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
             if (adapter==null || (scanner=adapter.getBluetoothLeScanner())==null) {
@@ -143,6 +147,11 @@ public final class NearbyActivity extends Activity {
         @Override public void onServicesDiscovered(BluetoothGatt g,int result) {
             operation(g,result,() -> {
                 BluetoothGattService svc=g.getService(uuid(0));
+                if (scanningPayment) {
+                    status = svc == null ? null : svc.getCharacteristic(uuid(1));
+                    if (status == null || !g.readCharacteristic(status)) end(false,"Request unavailable.");
+                    return;
+                }
                 if (svc==null || (upload=svc.getCharacteristic(uuid(2)))==null ||
                         (status=svc.getCharacteristic(uuid(3)))==null || !g.readCharacteristic(svc.getCharacteristic(uuid(1))))
                     end(false,"Unexpected Bluetooth service.");
@@ -169,6 +178,11 @@ public final class NearbyActivity extends Activity {
 
     private void read(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value,int result) {
         operation(g,result,() -> {
+            if (scanningPayment) {
+                if (c != status) { end(false,"Unexpected request."); return; }
+                reviewPayment(g, PosRequest.parse(value, System.currentTimeMillis()/1000L));
+                return;
+            }
             if (sent && c==status) {
                 if (collecting) {
                     if (Arrays.equals(value, "wait".getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
@@ -228,6 +242,31 @@ public final class NearbyActivity extends Activity {
         });
     }
 
+    private void reviewPayment(BluetoothGatt g, PosRequest request) {
+        if (request == null) { end(false,"Request unavailable or expired. Check the POS."); return; }
+        if (checking) {
+            if (!candidate.same(request)) { end(false,"Request changed. Scan again."); return; }
+            end(true,"");
+            finish();
+            return;
+        }
+        candidate = request;
+        title.setText("Check the POS");
+        detail.setText("Clear Brazil · 1 Inference Credit\n\n" + request.match +
+                "\n\nCompare all 8 characters. Continue only if the code matches the POS. Payment requires a separate confirmation.");
+        confirm.setText("Codes match · Review");
+        confirm.setVisibility(View.VISIBLE);
+        confirm.setOnClickListener(v -> {
+            if (done || checking) return;
+            checking = true;
+            confirm.setEnabled(false);
+            try {
+                if (g.readCharacteristic(status)) return;
+            } catch (RuntimeException ignored) {}
+            end(false,"Could not recheck the request.");
+        });
+    }
+
     private void transmit() {
         if (done || sent) return;
         try {
@@ -261,6 +300,18 @@ public final class NearbyActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         try { if (scanner!=null) scanner.stopScan(scanCallback); } catch (RuntimeException ignored) {}
         try { if (link!=null) link.close(); } catch (RuntimeException ignored) {}
+        if (scanningPayment) {
+            if (paymentClaimed) Bridge.INSTANCE.complete(id,
+                    saved ? "request:"+candidate.code : "cancelled", SystemClock.elapsedRealtime());
+            candidate = null;
+            if (!saved) {
+                title.setText("Scan stopped");
+                detail.setText(message);
+                confirm.setVisibility(View.GONE);
+                cancel.setText("Close");
+            }
+            return;
+        }
         if (collecting && packet!=null) {
             Bridge.INSTANCE.complete(id,saved?"packet:"+sealed:"unknown",SystemClock.elapsedRealtime());
             title.setText(saved?"Delivery saved":"Collection interrupted");

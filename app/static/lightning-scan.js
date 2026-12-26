@@ -192,6 +192,60 @@ if (
     });
   }
 
+  // Android returns a public Clear request through the verified wallet port.
+  // Submit only to the same review form as the camera. No payment action here.
+  const bluetooth = document.querySelector("[data-scanner-bluetooth]");
+  if (bluetooth && window.connectWalletNfc) {
+    let port, pending, timer;
+    const reset = (message) => {
+      clearTimeout(timer);
+      pending = null;
+      bluetooth.disabled = false;
+      startButton.disabled = false;
+      if (pasteButton) pasteButton.disabled = false;
+      if (message) status.textContent = message;
+    };
+    const cancel = () => {
+      if (pending) {
+        try { port?.postMessage("cancel:" + pending); } catch {}
+        reset(bluetooth.dataset.retry);
+      }
+    };
+    window.connectWalletNfc(channel => {
+      port = channel;
+      port.postMessage("pos_probe");
+    }, event => {
+      if (event.data === "oakgate-pos-scan-v1") bluetooth.hidden = false;
+      if (!pending || typeof event.data !== "string" || !event.data.startsWith(pending + ":")) return;
+      const result = event.data.slice(pending.length + 1);
+      reset(bluetooth.dataset.retry);
+      if (!/^request:creqA[A-Za-z0-9_-]{360}$/.test(result)) return;
+      paused = false;
+      acceptResult({data: result.slice(8), symbology: "bluetooth"});
+    }, {
+      busy: () => Boolean(pending),
+      disconnected() { cancel(); port = null; bluetooth.hidden = true; }
+    });
+    bluetooth.addEventListener("click", () => {
+      if (!port || pending || accepted || bluetooth.hidden || pasteButton?.disabled) return;
+      stop();
+      startButton.hidden = !cameraAvailable;
+      startButton.disabled = bluetooth.disabled = true;
+      if (pasteButton) pasteButton.disabled = true;
+      status.textContent = bluetooth.dataset.wait;
+      try {
+        pending = crypto.randomUUID();
+        timer = setTimeout(cancel, 155000);
+        port.postMessage("pos_scan:" + pending);
+        location.href = "intent://payment-request/" + pending +
+          "#Intent;scheme=oakgatereader;package=dev.safebox.oakgate.pilot.live;end";
+      } catch { cancel(); reset(bluetooth.dataset.retry); }
+    });
+    resultInput.addEventListener("input", cancel);
+    scanForm.addEventListener("submit", cancel);
+    window.addEventListener("pagehide", () => { cancel(); port = null; bluetooth.hidden = true; });
+  }
+
   startButton.addEventListener("click", start);
   stopButton.addEventListener("click", stop);
   window.addEventListener("pagehide", () => {

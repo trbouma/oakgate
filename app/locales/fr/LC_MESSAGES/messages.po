@@ -3428,3 +3428,15 @@ msgstr "Vérifier la demande"
 
 msgid "Approved"
 msgstr "Approuvée"
+
+msgid "Scan via Bluetooth"
+msgstr "Scanner par Bluetooth"
+
+msgid "Scanning for a nearby payment request…"
+msgstr "Recherche d’une demande de paiement à proximité…"
+
+msgid "Bluetooth scan stopped. Try again or start the camera."
+msgstr "Recherche Bluetooth arrêtée. Réessayez ou activez la caméra."
+
+msgid "Reconnect to scan a Bluetooth payment request with OakGate Wallet 0.10 or later."
+msgstr "Reconnectez-vous pour scanner une demande de paiement par Bluetooth avec OakGate Wallet 0.10 ou une version ultérieure."

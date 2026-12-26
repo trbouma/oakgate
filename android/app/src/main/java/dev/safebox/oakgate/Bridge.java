@@ -17,7 +17,7 @@ final class Bridge {
     private byte[] collection;
     Consumer<String> clearEnvelope = key -> {};
     private long deadline;
-    private boolean claimed, record;
+    private boolean claimed, record, scanningPayment;
     private long suspendedUntil;
 
     private void clearRequest() {
@@ -25,6 +25,7 @@ final class Bridge {
         gift = null;
         refill = null;
         collection = null;
+        scanningPayment = false;
         pending = null;
     }
 
@@ -78,6 +79,20 @@ final class Bridge {
         if (message.length() > 192) return;
         if (message.matches("collect_done:[A-Za-z0-9+/]{108}")) {
             clearEnvelope.accept(message.substring(13));
+            return;
+        }
+        if (message.equals("pos_probe")) {
+            port.accept("oakgate-pos-scan-v1");
+            return;
+        }
+        if (message.startsWith("pos_scan:")) {
+            if (hasLiveRequest(now) ||
+                    !message.matches("pos_scan:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")) return;
+            clearRequest();
+            scanningPayment = true;
+            pending = message.substring(9);
+            deadline = now + TIMEOUT;
+            claimed = false;
             return;
         }
         if (message.equals("collect_probe")) {
@@ -139,8 +154,14 @@ final class Bridge {
         return gift != null && take(id, now) ? gift : null;
     }
 
+    boolean claimPayment(String id, long now) {
+        if (!scanningPayment || !take(id, now)) return false;
+        deadline = now + 150_000;
+        return true;
+    }
+
     boolean claim(String id, long now) {
-        return collection == null && refill == null && gift == null && take(id, now);
+        return !scanningPayment && collection == null && refill == null && gift == null && take(id, now);
     }
 
     private boolean take(String id, long now) {
