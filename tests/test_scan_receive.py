@@ -27,7 +27,7 @@ def test_scan_routes_and_csrf(tmp_path):
             assert page.text.index('account-nav') < page.text.index('href="/account/scan"')
             assert 'href="/account/receive"' in page.text
             scanner_page = await client.get('/account/scan')
-            assert 'data-scanner-bluetooth hidden' in scanner_page.text
+            assert 'class="primary-action" data-scanner-bluetooth hidden' in scanner_page.text
             assert 'Scan via Bluetooth' in scanner_page.text
             assert 'wallet-nfc.js' in scanner_page.text
             assert 'class="account-nav"' not in scanner_page.text

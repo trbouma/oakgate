@@ -6,7 +6,7 @@
 {% set reconnect_route = 'scan' %}
 {% include 'wallet_reconnect.html' %}
 <section class="scanner" data-lightning-scanner>
-  <button type="button" class="secondary-action" data-scanner-bluetooth hidden
+  <button type="button" class="primary-action" data-scanner-bluetooth hidden
           data-wait="{{ _('Scanning for a nearby payment request…') }}"
           data-retry="{{ _('Bluetooth scan stopped. Try again or start the camera.') }}">{{ _('Scan via Bluetooth') }}</button>
   <video class="scanner-video" data-scanner-video playsinline muted></video>
