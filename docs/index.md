@@ -158,6 +158,12 @@ Tap a gift card at a shop to spend Cash or community credits. Tap it
 against a friend’s phone to receive more. [Follow Sam’s card through both taps](two-way-payments.md)
 and see what happens to the balance at expiry.
 
+## Gifted funds or a gift wallet?
+
+Today’s gift card opens a separate wallet with funds. What if the card
+itself held the credits? [Follow a proposed Funded Card purchase](funded-cards.md)
+and see how a shop could take 15 credits and write 85 back as change.
+
 ## Could I pay by Bluetooth?
 
 [Visit a market stall in this proposed checkout](direct-bluetooth-payments.md)

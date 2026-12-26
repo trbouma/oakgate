@@ -16,6 +16,10 @@ They can spend from that gift without gaining access to your wallet.
     Moving the balance into a personal wallet and automatically returning
     leftovers are planned features.
 
+This is a **gift wallet with funds**. The card gives the holder access to
+a separate Acorn. For **gifted funds** carried directly on a card, see the
+[Funded Cards proposal](funded-cards.md).
+
 A gift is one example of an **Allocation Card**. A friend could add
 funds to a spendable gift, while a volunteer collecting donations would
 need a card that only accepts money. [See how the rules differ](073-allocation-cards.md).
