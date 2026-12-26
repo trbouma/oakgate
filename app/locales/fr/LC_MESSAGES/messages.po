@@ -3440,3 +3440,15 @@ msgstr "Recherche Bluetooth arrêtée. Réessayez ou activez la caméra."
 
 msgid "Reconnect to scan a Bluetooth payment request with OakGate Wallet 0.10 or later."
 msgstr "Reconnectez-vous pour scanner une demande de paiement par Bluetooth avec OakGate Wallet 0.10 ou une version ultérieure."
+
+msgid "Confirming Inference Credits with OakGate…"
+msgstr "Confirmation des crédits d’inférence avec OakGate…"
+
+msgid "Tap Sweep Credits on the POS or press EXIT on Chatterbox. Connect and compare the codes."
+msgstr "Touchez Sweep Credits sur le terminal ou appuyez sur EXIT sur Chatterbox. Connectez-vous et comparez les codes."
+
+msgid "Connect to SmartThing"
+msgstr "Se connecter à SmartThing"
+
+msgid "Received {count} Inference Credits from Clear Brazil."
+msgstr "Crédits d’inférence reçus de Clear Brazil : {count}."

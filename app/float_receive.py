@@ -1,4 +1,4 @@
-"""One-credit CrowPanel collection. Only the wallet service opens the BLE envelope."""
+"""CrowPanel Float and Waveshare POS collection. Only the wallet service opens the BLE envelope."""
 import asyncio
 import base64
 import hashlib
@@ -9,7 +9,8 @@ import secrets
 import time
 from contextlib import closing
 
-from acorn.token_codec import decode_cashu_token
+from acorn.models import TokenV3, TokenV3Token
+from acorn.token_codec import decode_cashu_token, encode_cashu_token
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -36,20 +37,40 @@ def public_ticket(item):
 
 
 def open_packet(item, encoded):
+    if len(encoded) > 44000:
+        raise ValueError()
     packet = base64.b64decode(encoded, validate=True)
-    if not 93 < len(packet) <= 512 or packet[0] != 4:
+    sweep = packet[:1] == b'S'
+    header = packet[:2] if sweep else b''
+    data = packet[len(header):]
+    if not 93 < len(data) <= (32900 if sweep else 512) or data[0] != 4:
+        raise ValueError()
+    count = header[1] if sweep else 1
+    if not 1 <= count <= 32:
         raise ValueError()
     private, ticket = public_ticket(item)
-    peer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), packet[:65])
-    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=ticket, info=b'SmartThing float v1').derive(
+    peer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), data[:65])
+    info = b'SmartThing sweep v1' if sweep else b'SmartThing float v1'
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=ticket, info=info).derive(
         private.exchange(ec.ECDH(), peer))
-    code = AESGCM(key).decrypt(packet[65:77], packet[77:], ticket + packet[:65]).decode('ascii')
-    if not code.startswith('cashuB') or AcornBackend.inspect_scanned_token(code) != {
-            'mint': MINT, 'unit': UNIT, 'amount': 1}:
+    plain = AESGCM(key).decrypt(data[65:77], data[77:], ticket + data[:65] + header)
+    codes = plain.decode('ascii').split('\n')
+    if len(codes) != count:
         raise ValueError()
-    proofs = decode_cashu_token(code).get_proofs()
-    if len(proofs) != 1 or proofs[0].id != KEYSET:
+    proofs = []
+    for code in codes:
+        if len(code) > 1024 or not code.startswith('cashuB') or AcornBackend.inspect_scanned_token(code) != {
+                'mint': MINT, 'unit': UNIT, 'amount': 1}:
+            raise ValueError()
+        notes = decode_cashu_token(code).get_proofs()
+        if len(notes) != 1 or notes[0].id != KEYSET:
+            raise ValueError()
+        proofs.extend(notes)
+    if len({p.secret for p in proofs}) != count:
         raise ValueError()
+    # One deterministic token and one recoverable Acorn swap for the whole batch.
+    code = codes[0] if count == 1 else encode_cashu_token(
+        TokenV3(unit=UNIT, token=[TokenV3Token(mint=MINT, proofs=proofs)]), 'cashuB')
     return code, hashlib.sha256(packet).hexdigest().upper()
 
 
@@ -86,7 +107,7 @@ def start(custody, owner):
 @router.post('/account/receive/float/{action}', include_in_schema=False)
 async def collect(request: Request, action: str):
     session, service, owner, material = await account(request)
-    form = await checked_form(request, session, max_bytes=2048)
+    form = await checked_form(request, session, max_bytes=65536 if action == 'accept' else 2048)
     if action not in ('start', 'accept'):
         raise HTTPException(404)
     try:
@@ -103,11 +124,12 @@ async def collect(request: Request, action: str):
         encoded = form.get('packet') or item.get('packet')
         if item['state'] == 'float-complete':
             if encoded and hashlib.sha256(base64.b64decode(encoded, validate=True)).hexdigest().upper() == item['digest']:
-                return {'confirmed': True}
+                return {'confirmed': True, 'amount': item.get('amount', 1)}
             raise ValueError()
         if item['state'] not in ('float-open', 'float-held') or not encoded:
             raise ValueError()
         code, digest = open_packet(item, encoded)
+        amount = AcornBackend.inspect_scanned_token(code)['amount']
         if item['state'] == 'float-open':
             transition(service.store, owner, item, 'float-held', private=item['private'], packet=encoded, digest=digest)
             item['state'] = 'float-held'
@@ -119,12 +141,12 @@ async def collect(request: Request, action: str):
             async with asyncio.timeout(60):
                 result = await service.backend.accept_scanned_token(
                     material, code, background_recovery=bool(receiver and receiver.clear_available))
-            if result.get('accepted') is not True or result.get('amount') != 1:
+            if result.get('accepted') is not True or result.get('amount') != amount:
                 raise ValueError()
         except Exception:
             raise HTTPException(409, 'Credit unconfirmed. Retry the same collection.') from None
-        transition(service.store, owner, item, 'float-complete', digest=digest)
-        return {'confirmed': True}
+        transition(service.store, owner, item, 'float-complete', digest=digest, amount=amount)
+        return {'confirmed': True, 'amount': amount}
     except HTTPException:
         raise
     except Exception:

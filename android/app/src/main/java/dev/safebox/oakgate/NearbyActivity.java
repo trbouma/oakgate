@@ -19,6 +19,7 @@ public final class NearbyActivity extends Activity {
     private PosRequest candidate;
     private String sealed, cacheKey;
     private byte[] sender;
+    private SweepFrames sweep;
     private UUID uuid(int n) {
         return UUID.fromString("6bb36f70-2d45-464a-b3b7-33291d7bb9" + (scanningPayment ? "7" : collecting ? "6" : "5") + n);
     }
@@ -55,7 +56,7 @@ public final class NearbyActivity extends Activity {
         confirm = findViewById(R.id.confirm);
         cancel = findViewById(R.id.cancel);
         cancel.setOnClickListener(v -> finish());
-        title.setText(scanningPayment ? "Scan via Bluetooth" : collecting ? "Collect 1 Inference Credit" : "SmartThing top up");
+        title.setText(scanningPayment ? "Scan via Bluetooth" : collecting ? "Receive Inference Credits" : "SmartThing top up");
         detail.setText("Connecting to OakGate…");
         start = SystemClock.elapsedRealtime();
         claim();
@@ -99,7 +100,7 @@ public final class NearbyActivity extends Activity {
 
     private void scan() {
         detail.setText(scanningPayment ? "Request one credit on the Waveshare POS. Keep both screens open." :
-                collecting ? "Press EXIT on Chatterbox to collect. Keep both screens open." : "Tap Top up on SmartThing. Keep both screens open.");
+                collecting ? "Tap Sweep Credits on the POS or press EXIT on Chatterbox." : "Tap Top up on SmartThing. Keep both screens open.");
         try {
             BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
             if (adapter==null || (scanner=adapter.getBluetoothLeScanner())==null) {
@@ -189,13 +190,18 @@ public final class NearbyActivity extends Activity {
                         ui.postDelayed(this::poll,500);
                         return;
                     }
-                    if (value==null || value.length<=93 || value.length>512 ||
+                    byte[] delivery = value;
+                    if (sweep != null) {
+                        try { delivery = sweep.append(value); }
+                        catch (IllegalArgumentException e) { end(false,"Invalid sweep. Retry with this wallet."); return; }
+                        if (delivery == null) { poll(); return; }
+                    } else if (value==null || value.length<=93 || value.length>512 ||
                             !MessageDigest.isEqual(sender,Arrays.copyOf(value,65))) {
                         end(false,"Invalid collection packet.");
                         return;
                     }
                     // Only ciphertext is stored. The private key stays at OakGate.
-                    sealed = Base64.getEncoder().encodeToString(value);
+                    sealed = Base64.getEncoder().encodeToString(delivery);
                     if (!getSharedPreferences("collection", MODE_PRIVATE).edit().clear()
                             .putString(cacheKey,sealed).commit()) {
                         end(false,"Could not save delivery. Retry from this wallet.");
@@ -206,16 +212,27 @@ public final class NearbyActivity extends Activity {
                 }
                 if (MessageDigest.isEqual(receipt,value)) end(true,"SmartThing saved the token. Do not spend this copy again.");
                 else ui.postDelayed(this::poll,500);
-            } else if (!sent && uuid(1).equals(c.getUuid()) && value!=null && value.length==65) {
+            } else if (!sent && uuid(1).equals(c.getUuid()) && value!=null && (value.length==65 || (collecting && value.length==66))) {
                 try {
                     if (collecting) {
                         if (value[0]!=4) { end(false,"Invalid sender."); return; }
-                        sender=value.clone();
-                        byte[] binding=Arrays.copyOf(packet,146);
+                        sender=Arrays.copyOf(value,65);
+                        if (value.length==66) {
+                            try { sweep = new SweepFrames(value); }
+                            catch (IllegalArgumentException e) { end(false,"Invalid sweep size."); return; }
+                        }
+                        byte[] binding=Arrays.copyOf(packet,sweep==null?146:148);
                         System.arraycopy(sender,0,binding,81,65);
-                        title.setText("Check Chatterbox");
-                        detail.setText("Clear Brazil · 1 Inference Credit\n\n"+Refill.code(binding,8)+
-                                "\n\nPress OK on the panel only if all 16 characters match. EXIT cancels.");
+                        if (sweep!=null) {
+                            binding[146]='S';
+                            binding[147]=(byte)sweep.count;
+                        }
+                        title.setText(sweep==null?"Check Chatterbox":"Check Waveshare POS");
+                        int count=sweep==null?1:sweep.count;
+                        detail.setText("Clear Brazil · "+count+" Inference Credit"+(count==1?"":"s")+"\n\n"+
+                                Refill.code(binding,8)+"\n\n"+(sweep==null?
+                                "Press OK on the panel only if all 16 characters match. EXIT cancels.":
+                                "If all 16 characters match, tap Send on the POS, then Receive here."));
                         confirm.setEnabled(false);
                         confirm.setText("Codes match · Receive");
                         confirm.setVisibility(View.VISIBLE);

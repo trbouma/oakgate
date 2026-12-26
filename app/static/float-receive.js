@@ -31,7 +31,7 @@
       const result = await post('accept', {ticket: ticket.ticket, packet});
       if (!result.confirmed) throw new Error();
       port?.postMessage('collect_done:' + ticket.public);
-      reset(box.dataset.received);
+      reset(result.amount > 1 ? box.dataset.batch.replace('{count}', String(result.amount)) : box.dataset.received);
     } catch {
       reset(box.dataset.unconfirmed);
     }

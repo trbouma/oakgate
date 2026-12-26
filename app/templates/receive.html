@@ -29,19 +29,20 @@
 {% set reconnect_route = 'receive' %}
 {% include 'wallet_reconnect.html' %}
 <div hidden id="float-receive" data-csrf="{{ csrf }}"
-  data-confirming="{{ _('Confirming one Inference Credit with OakGate…') }}"
+  data-confirming="{{ _('Confirming Inference Credits with OakGate…') }}"
+  data-batch="{{ _('Received {count} Inference Credits from Clear Brazil.') }}"
   data-received="{{ _('Received 1 Inference Credit from Clear Brazil.') }}"
   data-unconfirmed="{{ _('Credit unconfirmed. Retry here with the same wallet and check your balance.') }}"
   data-interrupted="{{ _('Collection interrupted. Retry with this wallet.') }}"
-  data-exit="{{ _('Press EXIT on Chatterbox, then connect and compare the codes.') }}"
-  data-connect="{{ _('Connect to SmartThing · 1 Inference Credit') }}"
+  data-exit="{{ _('Tap Sweep Credits on the POS or press EXIT on Chatterbox. Connect and compare the codes.') }}"
+  data-connect="{{ _('Connect to SmartThing') }}"
   data-retry="{{ _('Retry with this wallet to check delivery.') }}"
   data-unavailable="{{ _('Collection unavailable. Try again.') }}">
 <button class="primary-action" type="button">{{ _('Receive via Bluetooth') }}</button>
 <p role="status" aria-live="polite"></p>
 </div>
 <script src="/static/wallet-nfc.js?v=5" defer></script>
-<script src="/static/float-receive.js?v=1" defer></script>
+<script src="/static/float-receive.js?v=2" defer></script>
 <form method="post" action="/account/receive" data-receive-entry data-progress-message="{{ _('Creating your request. Please wait…') }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="receive-entry-settings">

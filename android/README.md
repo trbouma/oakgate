@@ -16,6 +16,30 @@ Use **OakGate NFC Pilot** for the live test on oakgate.safebox.dev. The
 separately installed debug app can browse OakGate but cannot activate the
 native button. Chrome and NFC are required. Use test accounts and cards.
 
+## Wallet 0.11 · Sweep Credits from a Waveshare POS
+
+Use the matching OakGate service and [POS firmware](https://github.com/trbouma/smartthing#sweep-credits-to-oakgate).
+Tap **Sweep Credits** on the terminal, then **Receive → Receive via
+Bluetooth → Connect to SmartThing** in the wallet. Check the credit count
+and all 16 characters before confirming on the POS and the phone. Return
+to the wallet to confirm the amount. This requires physical custody of
+the POS. There is no operator login or permanent pairing.
+
+The collection service accepts the original 65-byte Float public key or
+a POS key with an extra count byte (1–32). The ticket remains 81 bytes.
+For POS, append ASCII S and the count byte to the existing comparison
+and authenticated data. The HKDF context is `SmartThing sweep v1`.
+Each read carries the total and offset (two unsigned big-endian 16-bit
+integers), followed by up to 480 bytes of the encrypted delivery.
+The envelope is S, count, sender point, nonce, ciphertext and tag. The
+plaintext contains one cashuB receipt per line, separated by LF.
+
+OakGate checks each receipt and redeems all the proofs together. The
+phone caches only ciphertext. Retry a pending collection in the same
+wallet. The terminal checks proof state directly at Clear Brazil and
+cannot see the destination wallet balance. Keep the original ticket
+available until the collection finishes.
+
 ## Wallet 0.10 · Scan via Bluetooth
 
 Use the signed wallet on Android 12 or later with the matching OakGate

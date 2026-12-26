@@ -4,11 +4,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('app/static/float-receive.js', 'utf8');
 
-test('collection requires capability, an explicit connect and wallet confirmation', async () => {
+for (const amount of [1, 32]) test('collection of ' + amount + ' requires capability, an explicit connect and wallet confirmation', async () => {
   let click, receive, finish;
   const messages = [], location = {}, note = {}, posts = [];
   const button = {addEventListener: (_, fn) => click=fn};
-  const box = {hidden:true, dataset:{csrf:'csrf', confirming:'Confirming',received:'Received 1'},querySelector:s => s==='button'?button:note};
+  const box = {hidden:true, dataset:{csrf:'csrf', confirming:'Confirming',received:'Received 1',batch:'Received {count} credits'},querySelector:s => s==='button'?button:note};
   const document = {querySelector:()=>box};
   vm.runInNewContext(source,{window:{connectWalletNfc(ready,handler) {
     ready({postMessage:m => messages.push(m)});
@@ -36,8 +36,8 @@ test('collection requires capability, an explicit connect and wallet confirmatio
   assert.equal(posts[1].get('packet'),'sealed');
   assert.equal(posts[1].get('csrf'),'csrf');
   assert.match(note.textContent,/Confirming/);
-  finish({confirmed:true});
+  finish({confirmed:true,amount});
   await new Promise(setImmediate);
   assert.equal(messages[2],'collect_done:public');
-  assert.match(note.textContent,/Received 1/);
+  assert.equal(note.textContent,amount===1?'Received 1':'Received 32 credits');
 });
